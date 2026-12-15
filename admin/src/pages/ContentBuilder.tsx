@@ -583,6 +583,8 @@ function Forms({ canWrite, canApprove }: { canWrite: boolean; canApprove: boolea
   }
   const [responseQuery, setResponseQuery] = useState('');
   const [responseStatus, setResponseStatus] = useState<'all' | 'new' | 'handled'>('all');
+  const [responseFrom, setResponseFrom] = useState('');
+  const [responseTo, setResponseTo] = useState('');
   const [responsePage, setResponsePage] = useState(0);
   const todayIso = new Date().toISOString().slice(0, 10);
   const [exportFrom, setExportFrom] = useState('');
@@ -591,6 +593,9 @@ function Forms({ canWrite, canApprove }: { canWrite: boolean; canApprove: boolea
   const RESPONSES_PER_PAGE = 20;
   const filteredResponses = submissions.data.filter((r) => {
     if (responseStatus !== 'all' && r.status !== responseStatus) return false;
+    const submittedDay = new Date(r.submittedAt * 1000).toISOString().slice(0, 10);
+    if (responseFrom && submittedDay < responseFrom) return false;
+    if (responseTo && submittedDay > responseTo) return false;
     const q = responseQuery.trim().toLowerCase();
     if (!q) return true;
     return Object.values(r.data).some((v) => String(v).toLowerCase().includes(q));
@@ -738,6 +743,12 @@ function Forms({ canWrite, canApprove }: { canWrite: boolean; canApprove: boolea
                   <option value="new">New</option>
                   <option value="handled">Handled</option>
                 </select>
+              </label>
+              <label>Submitted from
+                <input type="date" value={responseFrom} max={responseTo || todayIso} onChange={(e) => { setResponseFrom(e.target.value); setResponsePage(0); }} />
+              </label>
+              <label>Submitted to
+                <input type="date" value={responseTo} min={responseFrom || undefined} max={todayIso} onChange={(e) => { setResponseTo(e.target.value); setResponsePage(0); }} />
               </label>
               <span className="muted" role="status">{filteredResponses.length} matching</span>
             </div>

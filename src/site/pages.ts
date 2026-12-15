@@ -27,6 +27,31 @@ const pick2 = (lang: Lang, en: string | null, hi: string | null): string => (lan
 const fmtDate = (unix: number, lang: Lang) =>
   new Date(unix * 1000).toLocaleDateString(lang === 'hi' ? 'hi-IN' : 'en-IN', { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'Asia/Kolkata' });
 
+// Plain public addresses. These run before static assets and remain stable if navigation names change.
+const PUBLIC_ALIASES: Record<string, string> = {
+  '/about': '/s/en/our-story',
+  '/mission': '/s/en/mission',
+  '/vision': '/s/en/vision',
+  '/initiatives': '/s/en/projects',
+  '/impact': '/s/en/impact',
+  '/events': '/s/en/events',
+  '/gallery': '/s/en/gallery',
+  '/stories': '/s/en/stories',
+  '/news': '/s/en/stories',
+  '/volunteer': '/s/en/join',
+  '/get-involved': '/s/en/join',
+  '/support': '/s/en/support',
+  '/donate': '/s/en/support',
+  '/team': '/s/en/people',
+  '/reports': '/s/en/transparency',
+  '/contact': '/s/en/contact',
+  '/privacy': '/s/en/privacy',
+  '/terms': '/s/en/terms',
+};
+for (const [from, to] of Object.entries(PUBLIC_ALIASES)) {
+  sitePages.get(from, (c) => c.redirect(to, 301));
+}
+
 const paragraphs = (text: string) =>
   text
     .split(/\n\s*\n/)
@@ -706,13 +731,15 @@ sitePages.get('/robots.txt', (c) =>
 
 sitePages.get('/sitemap.xml', async (c) => {
   const base = c.env.PUBLIC_BASE_URL.replace(/\/$/, '');
-  const statics = ['', '/events', '/projects', '/join', '/contact', '/support', '/impact', '/transparency'];
+  const statics = ['', '/events', '/projects', '/join', '/contact', '/support', '/impact', '/transparency', '/stories', '/people', '/gallery'];
   const projects = await c.env.DB.prepare(`SELECT slug FROM projects WHERE status = 'published'`).all<{ slug: string }>();
+  const stories = await c.env.DB.prepare(`SELECT slug FROM stories WHERE review_status = 'approved'`).all<{ slug: string }>();
   const pages = await c.env.DB.prepare(`SELECT DISTINCT slug, lang FROM pages WHERE published_at IS NOT NULL AND archived_at IS NULL`).all<{ slug: string; lang: Lang }>();
   const urls: string[] = [];
   for (const lang of ['en', 'hi'] as const) {
     for (const s of statics) urls.push(`${base}/s/${lang}${s}`);
     for (const p of projects.results) urls.push(`${base}/s/${lang}/projects/${p.slug}`);
+    for (const story of stories.results) urls.push(`${base}/s/${lang}/stories/${story.slug}`);
   }
   for (const p of pages.results) urls.push(`${base}/s/${p.lang}/${p.slug}`);
   const xml = `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${urls

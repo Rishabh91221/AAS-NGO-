@@ -147,6 +147,16 @@ export function SiteSettings() {
   }
 
   const dirty = JSON.stringify(state.draft) !== JSON.stringify(draft);
+
+  useEffect(() => {
+    if (!dirty) return;
+    const onBeforeUnload = (event: BeforeUnloadEvent) => {
+      event.preventDefault();
+      event.returnValue = '';
+    };
+    window.addEventListener('beforeunload', onBeforeUnload);
+    return () => window.removeEventListener('beforeunload', onBeforeUnload);
+  }, [dirty]);
   const statusText =
     state.reviewStatus === 'submitted'
       ? 'Waiting for approval. An administrator who did not submit it must approve it.'

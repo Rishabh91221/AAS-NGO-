@@ -108,6 +108,22 @@ export function MediaScreen() {
     } catch { setError('Could not revoke consent. Confirm your authenticator code and try again.'); }
   }
 
+  async function deleteMedia(id: string) {
+    const confirmed = await confirmDialog('Permanently delete this orphaned photo and all of its variants? This cannot be undone.', { confirmLabel: 'Delete permanently', destructive: true });
+    if (!confirmed) return;
+    try {
+      await withStepUp(() => api.delete(`/api/media/${id}`));
+      setNotice('Orphaned media deleted.');
+      setSelectedMedia(null);
+      setVariants(null);
+      await load();
+    } catch (err) {
+      setError(err instanceof ApiError && err.code === 'media_in_use'
+        ? 'This media is still in use. Remove every recorded usage reference first.'
+        : 'Could not delete the media. Confirm your authenticator code and try again.');
+    }
+  }
+
   const upload = handleUploadSubmit(async (values) => {
     const picked = values.file?.[0];
     if (!picked) return;
@@ -182,6 +198,7 @@ export function MediaScreen() {
             <div className="row-actions">
               <button type="button" className="ghost" onClick={() => showUsage(m.id)}>Manage</button>
               {!m.consent_revoked_at && <button type="button" className="ghost danger" onClick={() => revokeConsent(m.id)}>Revoke consent</button>}
+              {m.usage_count === 0 && <button type="button" className="ghost danger" onClick={() => deleteMedia(m.id)}>Delete orphan</button>}
             </div>
           </figure>
         ))}
@@ -241,7 +258,19 @@ export function MediaScreen() {
           </div>
         )}
         {usage.length ? <ul>{usage.map((u) => <li key={u.id}>{u.entity_type} · {u.entity_id} · {u.field_key}</li>)}</ul> : <p className="muted">No recorded usage references. Older website references may not yet be indexed.</p>}
-        {rows.find((row) => row.id === selectedMedia)?.consent_revoked_at ? <p className="error">This image is blocked from public delivery because consent was withdrawn.</p> : <button type="button" className="ghost danger" onClick={() => revokeConsent(selectedMedia)}>Revoke publishing consent</button>}
+        {(() => {
+          const selected = rows.find((row) => row.id === selectedMedia);
+          return (
+            <div className="row-actions">
+              {selected?.consent_revoked_at
+                ? <p className="error">This image is blocked from public delivery because consent was withdrawn.</p>
+                : <button type="button" className="ghost danger" onClick={() => revokeConsent(selectedMedia)}>Revoke publishing consent</button>}
+              {selected && selected.usage_count === 0 && (
+                <button type="button" className="ghost danger" onClick={() => deleteMedia(selected.id)}>Delete orphan permanently</button>
+              )}
+            </div>
+          );
+        })()}
       </section>}
     </section>
   );

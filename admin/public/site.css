@@ -367,6 +367,15 @@ kbd {
   .lang-item .lang { min-height: 54px; width: 100%; padding: 0 var(--space-1); }
 }
 
+@media (max-width: 360px) {
+  .bar-actions { gap: var(--space-1); }
+  .bar-actions .search-toggle,
+  .bar-actions .btn-primary { display: none; }
+  .bar { gap: var(--space-2); }
+  .logo { max-width: calc(100% - 96px); }
+  .logo span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+}
+
 /* Figures: definition lists with no browser indent */
 .stats dt { margin: 0; }
 .stats dd { margin: 0; }

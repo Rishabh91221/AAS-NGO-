@@ -254,6 +254,35 @@ mediaRoutes.delete('/:id/usage/:usageId', requireSession, requireCsrf, requirePe
   return c.json({ ok: true });
 });
 
+/** Permanently delete an orphaned asset. References and step-up protect against unsafe deletion. */
+mediaRoutes.delete('/:id', requireSession, requireCsrf, requirePermission('media.manage'), requireStepUp, async (c) => {
+  const id = c.req.param('id');
+  const media = await c.env.DB
+    .prepare('SELECT id, storage_key FROM media WHERE id = ?')
+    .bind(id)
+    .first<{ id: string; storage_key: string }>();
+  if (!media) return c.json({ error: 'not_found' }, 404);
+
+  const usage = await c.env.DB.prepare('SELECT COUNT(*) AS count FROM media_usage WHERE media_id = ?')
+    .bind(id).first<{ count: number }>();
+  if ((usage?.count ?? 0) > 0) return c.json({ error: 'media_in_use', message: 'Remove all recorded usage references before deleting this media.' }, 409);
+
+  const variants = await c.env.DB
+    .prepare('SELECT storage_key FROM media_variants WHERE media_id = ? AND storage_key IS NOT NULL')
+    .bind(id)
+    .all<{ storage_key: string }>();
+  await c.env.DB.batch([
+    c.env.DB.prepare('DELETE FROM media_usage WHERE media_id = ?').bind(id),
+    c.env.DB.prepare('DELETE FROM media_variants WHERE media_id = ?').bind(id),
+    c.env.DB.prepare('DELETE FROM media WHERE id = ?').bind(id),
+  ]);
+
+  await c.env.MEDIA.delete(media.storage_key).catch(() => undefined);
+  await Promise.all(variants.results.map((variant) => c.env.MEDIA.delete(variant.storage_key).catch(() => undefined)));
+  await logAudit(c.env.DB, { actorId: c.get('user').id, action: 'media.delete', entity: 'media', entityId: id });
+  return c.json({ ok: true });
+});
+
 /**
  * Public delivery: only media with recorded consent is served. A ready variant is served when requested;
  * otherwise the original is served, so a missing size never produces a broken image.

@@ -198,6 +198,16 @@ export function Studio() {
     update(next);
   }
 
+  function duplicate(index: number) {
+    if (blocks.length >= MAX_BLOCKS) return;
+    const original = blocks[index];
+    if (!original) return;
+    const copy = JSON.parse(JSON.stringify(original)) as Block;
+    const next = [...blocks];
+    next.splice(index + 1, 0, copy);
+    update(next);
+  }
+
   /** Drop from the sortable list. Ids are "block-<index>", so the index is read back from the id. */
   function onSortEnd(event: DragEndEvent) {
     const { active, over } = event;
@@ -270,6 +280,16 @@ export function Studio() {
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
   });
+
+  useEffect(() => {
+    if (!dirty) return;
+    const onBeforeUnload = (event: BeforeUnloadEvent) => {
+      event.preventDefault();
+      event.returnValue = '';
+    };
+    window.addEventListener('beforeunload', onBeforeUnload);
+    return () => window.removeEventListener('beforeunload', onBeforeUnload);
+  }, [dirty]);
 
   // Autosave, but only while the draft is unreviewed. A background save returns a page to draft,
   // so it must never run while an approver is reading the page.
@@ -523,6 +543,7 @@ export function Studio() {
                     <span className="block-tools">
                       <button type="button" className="ghost small" onClick={() => move(i, i - 1)} disabled={i === 0} aria-label="Move up">↑</button>
                       <button type="button" className="ghost small" onClick={() => move(i, i + 1)} disabled={i === blocks.length - 1} aria-label="Move down">↓</button>
+                      <button type="button" className="ghost small" onClick={() => duplicate(i)} disabled={blocks.length >= MAX_BLOCKS} aria-label="Duplicate block">Duplicate</button>
                       <button type="button" className="ghost small" onClick={() => update(blocks.filter((_, j) => j !== i))} aria-label="Remove block">Remove</button>
                     </span>
                   </div>

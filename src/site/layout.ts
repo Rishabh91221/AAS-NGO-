@@ -35,6 +35,7 @@ export async function layout(o: LayoutOptions): Promise<string> {
   const str = (k: keyof SiteConfig['strings']) => L(site.strings[k]);
   // Visitors see the phrase in their language; the copy comes from the published settings.
   const home = `/s/${o.lang}`;
+  const canonical = o.canonicalUrl ?? `${o.env.PUBLIC_BASE_URL.replace(/\/$/, '')}/s/${o.lang}${o.path}`;
   const name = L(site.identity.name) || o.env.ORG_NAME;
   const desc = o.description ?? '';
   const logo = site.identity.logoMediaId
@@ -88,7 +89,7 @@ export async function layout(o: LayoutOptions): Promise<string> {
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>${escapeHtml(o.title)} | ${escapeHtml(name)}</title>
   ${desc ? `<meta name="description" content="${escapeHtml(desc)}">` : ''}
-  ${o.canonicalUrl ? `<link rel="canonical" href="${escapeHtml(o.canonicalUrl)}">` : ''}
+  <link rel="canonical" href="${escapeHtml(canonical)}">
   ${jsonLd({
     '@context': 'https://schema.org',
     '@type': 'NGO',

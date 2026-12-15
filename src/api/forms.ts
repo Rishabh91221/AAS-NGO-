@@ -41,9 +41,9 @@ const FieldSchema = z
   .object({
     key: z.string().regex(FIELD_KEY, 'invalid_field_key'),
     label: z.string().transform((v) => clampText(v.trim(), 160)).refine((v) => v.length > 0, 'invalid_field_label'),
-    kind: z.enum(FORM_KINDS, { errorMap: () => ({ message: 'invalid_field_kind' }) }),
-    required: z.unknown().transform((v) => v === true),
-    options: z.unknown().transform((v) =>
+    kind: z.custom<FormKind>((value) => typeof value === 'string' && (FORM_KINDS as readonly string[]).includes(value), 'invalid_field_kind'),
+    required: z.unknown().optional().transform((v) => v === true),
+    options: z.unknown().optional().transform((v) =>
       Array.isArray(v) ? v.filter((o): o is string => typeof o === 'string').map((o) => o.trim()).filter(Boolean).slice(0, 50) : [],
     ),
   })

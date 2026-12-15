@@ -6,7 +6,7 @@ import type { MiddlewareHandler } from 'hono';
  */
 export const securityHeaders: MiddlewareHandler = async (c, next) => {
   await next();
-  const h = c.res.headers;
+  const h = new Headers(c.res.headers);
   if (new URL(c.req.url).pathname.startsWith('/api/')) h.set('Cache-Control', 'no-store');
   h.set('Strict-Transport-Security', 'max-age=63072000; includeSubDomains; preload');
   h.set(
@@ -30,4 +30,9 @@ export const securityHeaders: MiddlewareHandler = async (c, next) => {
   h.set('Referrer-Policy', 'strict-origin-when-cross-origin');
   h.set('Permissions-Policy', 'camera=(), microphone=(), geolocation=()');
   h.set('Cross-Origin-Opener-Policy', 'same-origin');
+  c.res = new Response(c.res.body, {
+    status: c.res.status,
+    statusText: c.res.statusText,
+    headers: h,
+  });
 };

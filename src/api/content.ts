@@ -77,7 +77,9 @@ export function validateEntryData(fields: FieldDef[], data: unknown): Parsed<Rec
   if (!parsed.success) {
     const issue = parsed.error.issues[0];
     const key = String(issue?.path[0] ?? '');
-    const missing = issue?.code === 'invalid_type' && (issue as { received?: string }).received === 'undefined';
+    const field = fields.find((candidate) => candidate.key === key);
+    const raw = input[key];
+    const missing = Boolean(field?.required && (raw === undefined || raw === null || raw === ''));
     return { ok: false, error: `${missing ? 'missing' : 'invalid'}_${key}` };
   }
   const out: Record<string, string | number | boolean> = {};

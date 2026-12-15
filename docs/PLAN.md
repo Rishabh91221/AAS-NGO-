@@ -1,5 +1,16 @@
 # Remaining work: plan and status
 
+## 2026-12-15 completion update
+
+The source-level and local runtime implementation work is complete. Remaining deployment checks require external accounts or an approved live environment:
+
+- Apply migrations 0041 and 0042 to staging and production.
+- Verify the scanner, payment providers and email delivery with real staging credentials.
+- Run the Playwright suite against staging and approve screenshot baselines.
+- Run backup and restore drills against real Cloudflare resources.
+- Complete production Lighthouse and real-device/Core Web Vitals measurement.
+- Obtain AAS approval for legal, privacy, consent, donation and accounting wording.
+
 Status key: **Done** (built and in the code), **Partly** (some of it built), **Needs you** (cannot be finished from code alone), **Decided** (a choice is recorded in DECISIONS.md, nothing to build).
 
 | # | Item | Status | What was done | What is left |

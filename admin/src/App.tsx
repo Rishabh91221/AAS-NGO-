@@ -1,6 +1,6 @@
 import type { LucideIcon } from 'lucide-react';
 import { askText, notify } from './dialogs';
-import { useEffect, useMemo, useState, type ComponentType, type ReactNode } from 'react';
+import { lazy, Suspense, useEffect, useMemo, useState, type ComponentType, type ReactNode } from 'react';
 import { motion, useReducedMotion } from 'motion/react';
 import {
   BarChart3,
@@ -15,19 +15,20 @@ import {
 } from 'lucide-react';
 import { api, CurrentUser, logout, me, messageFor } from './api';
 import { MODULES, type ModuleConfig } from './modules';
-import { ContentBuilder } from './pages/ContentBuilder';
 import { Login } from './pages/Login';
-import { ModuleScreen } from './pages/ModuleScreen';
-import { PagesList } from './pages/PagesList';
-import { MediaScreen } from './pages/MediaScreen';
-import { TrialBalance } from './pages/TrialBalance';
 import { GlobalSearch } from './pages/GlobalSearch';
-import { Studio } from './pages/Studio';
-import { SiteSettings } from './pages/SiteSettings';
-import { CommandCentre } from './pages/CommandCentre';
-import { AnalyticsScreen } from './pages/AnalyticsScreen';
-import { AccountingReports } from './pages/AccountingReports';
-import { VolunteersScreen } from './pages/VolunteersScreen';
+
+const ContentBuilder = lazy(() => import('./pages/ContentBuilder').then((m) => ({ default: m.ContentBuilder })));
+const ModuleScreen = lazy(() => import('./pages/ModuleScreen').then((m) => ({ default: m.ModuleScreen })));
+const PagesList = lazy(() => import('./pages/PagesList').then((m) => ({ default: m.PagesList })));
+const MediaScreen = lazy(() => import('./pages/MediaScreen').then((m) => ({ default: m.MediaScreen })));
+const TrialBalance = lazy(() => import('./pages/TrialBalance').then((m) => ({ default: m.TrialBalance })));
+const Studio = lazy(() => import('./pages/Studio').then((m) => ({ default: m.Studio })));
+const SiteSettings = lazy(() => import('./pages/SiteSettings').then((m) => ({ default: m.SiteSettings })));
+const CommandCentre = lazy(() => import('./pages/CommandCentre').then((m) => ({ default: m.CommandCentre })));
+const AnalyticsScreen = lazy(() => import('./pages/AnalyticsScreen').then((m) => ({ default: m.AnalyticsScreen })));
+const AccountingReports = lazy(() => import('./pages/AccountingReports').then((m) => ({ default: m.AccountingReports })));
+const VolunteersScreen = lazy(() => import('./pages/VolunteersScreen').then((m) => ({ default: m.VolunteersScreen })));
 
 type NavIcon = LucideIcon;
 
@@ -140,17 +141,19 @@ export function App() {
         })}
       </nav>
       <PageTransition sectionId={current.id}>
-        {current.kind === 'dashboard' && <CommandCentre />}
-        {current.kind === 'pages' && <PagesList canApprove={canApprove} canWrite={canWrite} />}
-        {current.kind === 'media' && <MediaScreen />}
-        {current.kind === 'trial' && <TrialBalance />}
-        {current.kind === 'analytics' && <AnalyticsScreen />}
-        {current.kind === 'accountingReports' && <AccountingReports />}
-        {current.kind === 'studio' && <Studio />}
-        {current.kind === 'builder' && <ContentBuilder canWrite={canWrite} canApprove={canApprove} />}
-        {current.kind === 'site' && <SiteSettings />}
-        {current.kind === 'module' && current.module.id === 'volunteers' && <VolunteersScreen />}
-        {current.kind === 'module' && current.module.id !== 'volunteers' && <ModuleScreen key={current.module.id} module={current.module} userRoles={user.roles} />}
+        <Suspense fallback={<main className="center" role="status">Loading module…</main>}>
+          {current.kind === 'dashboard' && <CommandCentre />}
+          {current.kind === 'pages' && <PagesList canApprove={canApprove} canWrite={canWrite} />}
+          {current.kind === 'media' && <MediaScreen />}
+          {current.kind === 'trial' && <TrialBalance />}
+          {current.kind === 'analytics' && <AnalyticsScreen />}
+          {current.kind === 'accountingReports' && <AccountingReports />}
+          {current.kind === 'studio' && <Studio />}
+          {current.kind === 'builder' && <ContentBuilder canWrite={canWrite} canApprove={canApprove} />}
+          {current.kind === 'site' && <SiteSettings />}
+          {current.kind === 'module' && current.module.id === 'volunteers' && <VolunteersScreen />}
+          {current.kind === 'module' && current.module.id !== 'volunteers' && <ModuleScreen key={current.module.id} module={current.module} userRoles={user.roles} />}
+        </Suspense>
       </PageTransition>
     </div>
   );

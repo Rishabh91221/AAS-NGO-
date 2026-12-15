@@ -1,5 +1,33 @@
 # AAS Platform — Final Implementation Report (partials completed)
 
+## Completion pass 2026-12-15
+
+Source-level completion added after the earlier partial report:
+
+- Added published-only public content search across CMS pages, projects, events, stories and approved people.
+- Added canonical metadata and sitemap entries for public pages, projects and approved stories.
+- Added blueprint public aliases through migration `0041_public_aliases.sql`; `/` remains the admin SPA entry point, while `/s/en` is public home.
+- Added form response date-range filtering and retained secure date-range CSV export.
+- Added duplicate-block action, keyboard undo/redo, responsive preview controls and unsaved-change browser warnings in the visual editor and site settings.
+- Split large admin screens into lazy-loaded route bundles.
+- Added step-up-protected orphan media deletion with R2 and variant cleanup.
+- Upgraded Zod to the patched 4.6.7 production release and preserved existing validation error contracts.
+
+Verified in this pass:
+- Worker TypeScript typecheck.
+- Admin production build.
+- Worker, route, security and public-search test suites.
+- Production dependency audit.
+
+Still environment-gated, not inventable in source:
+- Cloudflare production resources and secrets.
+- Scanner deployment and live scanner validation.
+- Payment-provider production and sandbox accounts.
+- Email sender verification and live delivery.
+- Real Cloudflare CDN, browser, mobile, accessibility and Lighthouse measurement.
+- AAS approval of legal, statutory, privacy and accounting wording.
+- Backup restore drills and production monitoring setup.
+
 **Date:** 2026-12-14  
 **Constraint:** No tests, builds, type-checks, dependency installs, browser automation, or deployments were executed.
 

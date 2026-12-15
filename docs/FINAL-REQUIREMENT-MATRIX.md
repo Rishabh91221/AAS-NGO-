@@ -2,6 +2,20 @@
 
 Statuses: COMPLETE (implemented and connected in source), PARTIAL (some implementation, identified work remains), BLOCKED (needs an external account, secret, binding, paid service or organisation decision), NOT IMPLEMENTED.
 
+## 2026-12-15 verification update
+
+Verified by local runtime and test execution:
+
+- Public and admin Worker routes run locally.
+- Chromium responsive checks pass at 1280, 390 and 320 px.
+- Public page accessibility smoke checks report no serious or critical axe violations.
+- Plain public aliases redirect to the bilingual public routes.
+- `/` remains the administration SPA, while `/s/en` and `/s/hi` are public.
+- Worker typecheck, admin build and 337 Vitest tests pass.
+- Production and admin npm dependency audits report zero vulnerabilities.
+
+Only external staging/production checks remain: live credentials, real scanner/payment/email services, screenshots, real-device measurement and restore drills.
+
 Baseline: the working tree derived from `aas-platform-fixed-latest.zip`, plus the changes listed in `docs/BLUEPRINT-GAP.md` (passes 8 and 9). The archives named in the final brief (`aas-platform-final.zip`, `aas-platform-final-merged.zip`, `aas-platform-complete.zip`) were not available to this work; they should be compared against this tree before release.
 
 Verification in this pass: static source inspection, migration inspection and manual route review only. Tests and builds were not run, as the brief reserves them for a later stage.

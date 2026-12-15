@@ -50,6 +50,7 @@
   var entries = [];
   var matches = [];
   var active = -1;
+  var searchSeq = 0;
 
   function collectEntries() {
     var seen = {};
@@ -75,11 +76,8 @@
     }
   }
 
-  function renderResults(q) {
-    q = q.trim().toLowerCase();
-    matches = q
-      ? entries.filter(function (en) { return en.label.toLowerCase().indexOf(q) !== -1; })
-      : entries.slice(0, 12);
+  function displayMatches(items) {
+    matches = items;
     sList.textContent = '';
     matches.forEach(function (m, i) {
       var li = document.createElement('li');
@@ -91,6 +89,12 @@
       name.textContent = m.label;
       var path = document.createElement('small');
       path.textContent = m.href;
+      if (m.type) {
+        var kind = document.createElement('span');
+        kind.className = 'search-result__type';
+        kind.textContent = m.type;
+        li.insertBefore(kind, name);
+      }
       li.appendChild(name);
       li.appendChild(path);
       li.addEventListener('click', function () { window.location.href = m.href; });
@@ -98,6 +102,37 @@
     });
     sStatus.textContent = matches.length ? matches.length + ' ' + STR.results : STR.noResults;
     setActive(-1);
+  }
+
+  function renderResults(q) {
+    q = q.trim();
+    var seq = ++searchSeq;
+    var lower = q.toLowerCase();
+    var navMatches = lower
+      ? entries.filter(function (en) { return en.label.toLowerCase().indexOf(lower) !== -1; })
+      : entries.slice(0, 12);
+    displayMatches(navMatches);
+    if (q.length < 2) return;
+
+    var lang = document.documentElement.lang === 'hi' ? 'hi' : 'en';
+    fetch('/api/public/search?q=' + encodeURIComponent(q) + '&lang=' + lang, { credentials: 'same-origin' })
+      .then(function (response) { return response.ok ? response.json() : { results: [] }; })
+      .then(function (data) {
+        if (seq !== searchSeq) return;
+        var seen = {};
+        var merged = navMatches.slice();
+        (data.results || []).forEach(function (item) {
+          if (!seen[item.href]) {
+            seen[item.href] = true;
+            merged.push({ label: item.label, href: item.href, type: item.type });
+          }
+        });
+        navMatches.forEach(function (item) { seen[item.href] = true; });
+        displayMatches(merged.slice(0, 24));
+      })
+      .catch(function () {
+        if (seq === searchSeq) displayMatches(navMatches);
+      });
   }
 
   function openSearch() {
