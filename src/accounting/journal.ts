@@ -45,6 +45,14 @@ export async function postJournal(db: D1Database, input: JournalInput): Promise<
   const problem = validateJournal(input);
   if (problem) throw new Error(`journal_${problem}`);
 
+  const accountCodes = [...new Set(input.lines.map((line) => line.account))];
+  const placeholders = accountCodes.map(() => '?').join(', ');
+  const accounts = await db
+    .prepare(`SELECT code FROM accounts WHERE code IN (${placeholders})`)
+    .bind(...accountCodes)
+    .all<{ code: string }>();
+  if (accounts.results.length !== accountCodes.length) throw new Error('journal_unknown_account');
+
   const entryId = randomToken(12);
   const statements = [
     db

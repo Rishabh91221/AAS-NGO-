@@ -224,7 +224,8 @@ describe('public layout reads the published configuration', () => {
   it('applies the active theme through validated values only', async () => {
     const cfg = withTheme({ id: 'winter' }) as unknown as SiteConfig;
     const html = await layout({ env: published(cfg), lang: 'hi', title: 'मुख्य', path: '/', body: '' });
-    expect(html).toContain('--color-brand:#123b32');
+    expect(html).toContain('href="/theme.css"');
+    expect(themeCss(cfg)).toContain('--color-brand:#123b32');
     expect(html).toContain('<html lang="hi">');
   });
 });

@@ -218,5 +218,3 @@ UPDATE pages SET title = 'अक्सर पूछे जाने वाले
 updated_at = unixepoch()
 WHERE slug = 'faq' AND lang = 'hi';
 
-INSERT OR IGNORE INTO schema_versions(version, name)
-VALUES (44, 'aas_refined_content_pack');

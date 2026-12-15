@@ -152,13 +152,13 @@ function noStoreHeaders(): Record<string, string> {
 
 function previewExpiredHtml(): string {
   return `<!doctype html><html><head><meta charset="utf-8"><title>Preview expired</title></head>
-<body style="font-family:system-ui;padding:2rem"><h1>Preview link expired</h1>
+<body class="preview-state"><h1>Preview link expired</h1>
 <p>Request a new preview from the CMS. Links are valid for 15 minutes.</p></body></html>`;
 }
 
 function previewUnsupportedHtml(type: string): string {
   return `<!doctype html><html><head><meta charset="utf-8"><title>Preview</title></head>
-<body style="font-family:system-ui;padding:2rem"><h1>Preview</h1>
+<body class="preview-state"><h1>Preview</h1>
 <p>Preview for <code>${escapeHtml(type)}</code> is not yet rendered in full layout. Use the page preview path.</p></body></html>`;
 }
 
@@ -208,10 +208,10 @@ async function renderPagePreview(
   }
 
   const banner = `
-    <div role="status" style="background:#1e3a5f;color:#fff;padding:0.6rem 1rem;font:600 0.9rem/1.4 system-ui;position:sticky;top:0;z-index:100">
+    <div role="status" class="preview-banner">
       PREVIEW — ${escapeHtml(page.review_status)}${page.archived_at ? ' (archived)' : ''} —
       ${escapeHtml(viewport)} · ${lang === 'hi' ? 'हिन्दी' : 'English'} · Not published ·
-      <span style="font-weight:400">Do not share this URL publicly</span>
+      <span>Do not share this URL publicly</span>
     </div>`;
 
   const viewportMeta =

@@ -138,7 +138,7 @@ export async function renderEntryPreview(
   // Search preview: the same title and description the public page would send to search engines.
   const summary = typeof data.summary === 'string' ? data.summary.slice(0, 160) : '';
   const seo = `<aside class="card preview-seo" aria-label="Search preview"><p class="muted">Search result preview</p><p class="seo-title">${escapeHtml(entry.title)}</p><p class="seo-description">${escapeHtml(summary || 'No summary yet: search engines will show the start of the page.')}</p></aside>`;
-  const framed = `<main class="container"><div class="preview-frame" style="max-width:${VIEWPORT_WIDTH[viewport]};margin:0 auto">${banner}${warnings}${seo}${html}${review}</div></main>`;
+  const framed = `<main class="container"><div class="preview-frame preview-frame--${escapeHtml(viewport)}">${banner}${warnings}${seo}${html}${review}</div></main>`;
   const viewportMeta = viewport === 'mobile'
     ? '<meta name="viewport" content="width=390, initial-scale=1">'
     : viewport === 'tablet'

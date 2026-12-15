@@ -6,7 +6,7 @@ import type { Env } from '../types';
 import { escapeHtml, isValidLang, isValidSlug } from '../lib/escape';
 import { parseStoredBlocks } from '../studio/blocks';
 import { renderFeeds, renderPageBlocks } from '../studio/render';
-import { copyOf, loadPublishedConfig, pick, type SiteConfig } from './config';
+import { copyOf, loadPublishedConfig, pick, themeCss, type SiteConfig } from './config';
 import type { Copy } from './copy';
 import { servePublicAttachment } from '../api/attachments';
 import { clientIp, rateLimit } from '../security/ratelimit';
@@ -69,6 +69,15 @@ async function siteFor(env: Env, lang: Lang): Promise<{ cfg: SiteConfig; t: Copy
   const cfg = await loadPublishedConfig(env);
   return { cfg, t: copyOf(cfg, lang) };
 }
+
+// Generated from the published site configuration. It is static, cacheable CSS with no inline styles.
+sitePages.get('/theme.css', async (c) => {
+  const css = themeCss(await loadPublishedConfig(c.env)).replace(/^<style>|<\/style>$/g, '');
+  return c.text(css, 200, {
+    'Content-Type': 'text/css; charset=utf-8',
+    'Cache-Control': 'public, max-age=300',
+  });
+});
 
 // Home
 sitePages.get('/s/:lang', async (c) => {

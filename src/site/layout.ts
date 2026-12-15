@@ -1,7 +1,7 @@
 import { escapeHtml } from '../lib/escape';
 import type { Env } from '../types';
 import { type Lang } from './defaults';
-import { fontLinks, loadPublishedConfig, pick, resolveHref, themeCss, type SiteConfig } from './config';
+import { fontLinks, loadPublishedConfig, pick, resolveHref, type SiteConfig } from './config';
 
 export type { Lang } from './defaults';
 
@@ -79,14 +79,7 @@ export async function layout(o: LayoutOptions): Promise<string> {
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <script>
-    (function(){
-      try {
-        var t = localStorage.getItem('aas-theme');
-        if (t === 'dark' || t === 'light') document.documentElement.setAttribute('data-theme', t);
-      } catch(e){}
-    })();
-  </script>
+  <script src="/theme-init.js"></script>
   <title>${escapeHtml(o.title)} | ${escapeHtml(name)}</title>
   ${desc ? `<meta name="description" content="${escapeHtml(desc)}">` : ''}
   <link rel="canonical" href="${escapeHtml(canonical)}">
@@ -101,8 +94,8 @@ export async function layout(o: LayoutOptions): Promise<string> {
   <link rel="alternate" hreflang="en" href="${escapeHtml(o.env.PUBLIC_BASE_URL)}/s/en${escapeHtml(o.path)}">
   <link rel="alternate" hreflang="hi" href="${escapeHtml(o.env.PUBLIC_BASE_URL)}/s/hi${escapeHtml(o.path)}">
   <link rel="stylesheet" href="/site.css">
+  <link rel="stylesheet" href="/theme.css">
   ${fontLinks(site)}
-  ${themeCss(site)}
   ${o.extraHead ?? ''}
 </head>
 <body>

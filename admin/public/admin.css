@@ -269,6 +269,11 @@ kbd {
 .device-switch [aria-pressed="true"] { font-weight: 700; text-decoration: underline; }
 /* Device sizes are shares of the preview column, so each one shows at a visibly different width */
 .preview-banner { padding: 0.6rem 0.9rem; margin-bottom: 1rem; border-radius: var(--radius-sm); border: 1px solid var(--status-warning); background: var(--bg-accent-soft); font-size: 0.9rem; }
+.preview-banner span { font-weight: 400; }
+.preview-frame--mobile { max-width: 390px; margin-inline: auto; }
+.preview-frame--tablet { max-width: 768px; margin-inline: auto; }
+.preview-frame--desktop { max-width: 1280px; margin-inline: auto; }
+.preview-state { font-family: system-ui, sans-serif; padding: 2rem; }
 
 /* ---------- Page editor ---------- */
 .history-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 0.5rem; }

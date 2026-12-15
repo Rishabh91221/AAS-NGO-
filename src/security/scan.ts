@@ -39,9 +39,45 @@ export async function scanFile(
   fetchImpl: typeof fetch = fetch,
 ): Promise<ScanResult> {
   const apiKey = env.VIRUSTOTAL_API_KEY;
-  if (!apiKey) return { status: 'unavailable', reason: 'not_configured' };
   if (bytes.byteLength === 0) return { status: 'unavailable', reason: 'empty_file' };
   if (bytes.byteLength > MAX_BYTES) return { status: 'unavailable', reason: 'file_too_large' };
+
+  if (!apiKey) {
+    if (!env.SCANNER_URL) return { status: 'unavailable', reason: 'not_configured' };
+    let scannerUrl: URL;
+    try {
+      scannerUrl = new URL(env.SCANNER_URL);
+      if (scannerUrl.protocol !== 'https:' || scannerUrl.username || scannerUrl.password) {
+        return { status: 'unavailable', reason: 'unsafe_scanner_url' };
+      }
+      if (['localhost', '127.0.0.1', '::1'].includes(scannerUrl.hostname) || scannerUrl.hostname.endsWith('.local')) {
+        return { status: 'unavailable', reason: 'unsafe_scanner_url' };
+      }
+    } catch {
+      return { status: 'unavailable', reason: 'unsafe_scanner_url' };
+    }
+    try {
+      const headers = new Headers({
+        'Content-Type': contentType,
+        'X-Scanner-Name': name.slice(0, 120),
+      });
+      if (env.SCANNER_TOKEN) headers.set('Authorization', `Bearer ${env.SCANNER_TOKEN}`);
+      const res = await fetchImpl(scannerUrl.toString(), {
+        method: 'POST',
+        headers,
+        body: bytes,
+        redirect: 'error',
+        signal: AbortSignal.timeout(TIMEOUT_MS),
+      });
+      const body = await res.json().catch(() => null) as { status?: string; signature?: string } | null;
+      if (!res.ok || !body) return { status: 'unavailable', reason: `scanner_http_${res.status}` };
+      if (body.status === 'infected') return { status: 'infected', signature: body.signature?.slice(0, 120) ?? null };
+      if (body.status === 'clean') return { status: 'clean' };
+      return { status: 'unavailable', reason: 'unexpected_scanner_response' };
+    } catch {
+      return { status: 'unavailable', reason: 'connection_failed' };
+    }
+  }
 
   let analysisId: string | null = null;
   try {
