@@ -34,7 +34,9 @@ export interface Env {
   MAIL_FROM?: string;
   CASHFREE_CLIENT_SECRET?: string;
   MFA_ENCRYPTION_KEY?: string;
-  /** Malware scanner endpoint for uploaded images and PDFs (see src/security/scan.ts for the contract). */
+  /** VirusTotal API key used by src/security/scan.ts (free tier: 4 req/min, 500/day, 32 MB). */
+  VIRUSTOTAL_API_KEY?: string;
+  /** Legacy ClamAV scanner endpoint. No longer required when VIRUSTOTAL_API_KEY is set. */
   SCANNER_URL?: string;
   SCANNER_TOKEN?: string;
 }
