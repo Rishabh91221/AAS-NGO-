@@ -330,40 +330,47 @@
   } catch { /* Analytics must never interfere with page rendering. */ }
 })();
 
-// ---------- Theme toggle: dark / light / system ----------
+// ---------- Theme toggle: dark ↔ light, icon ☀ / ☾ ----------
 (function () {
   'use strict';
   var KEY = 'aas-theme';
   var root = document.documentElement;
 
+  function stored() {
+    try { return localStorage.getItem(KEY); }
+    catch (e) { return null; }
+  }
+
+  function effective() {
+    var s = stored();
+    if (s === 'dark' || s === 'light') return s;
+    if (root.getAttribute('data-theme') === 'dark') return 'dark';
+    return window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
+  }
+
   function apply(mode) {
-    if (mode === 'dark' || mode === 'light') root.setAttribute('data-theme', mode);
-    else root.removeAttribute('data-theme');
+    root.setAttribute('data-theme', mode);
+    update(mode);
   }
 
-  function current() {
-    try { return localStorage.getItem(KEY) || 'system'; }
-    catch (e) { return 'system'; }
-  }
-
-  function updateLabels() {
-    var mode = current();
+  function update(mode) {
     document.querySelectorAll('[data-theme-toggle]').forEach(function (btn) {
-      btn.setAttribute('aria-pressed', mode === 'dark' ? 'true' : 'false');
-      btn.setAttribute('title', mode === 'dark' ? 'Switch to light' : mode === 'light' ? 'Follow system' : 'Switch to dark');
+      var isDark = mode === 'dark';
+      btn.textContent = isDark ? '☀' : '☾';
+      btn.setAttribute('aria-pressed', isDark ? 'true' : 'false');
+      btn.setAttribute('aria-label', isDark ? 'Switch to light mode' : 'Switch to dark mode');
+      btn.setAttribute('title', isDark ? 'Switch to light mode' : 'Switch to dark mode');
     });
   }
 
-  apply(current());
-  updateLabels();
+  var mode = effective();
+  if (stored()) apply(mode); else update(mode);
 
   document.addEventListener('click', function (e) {
     var btn = e.target && e.target.closest ? e.target.closest('[data-theme-toggle]') : null;
     if (!btn) return;
-    var mode = current();
-    var next = mode === 'dark' ? 'light' : mode === 'light' ? 'system' : 'dark';
+    var next = effective() === 'dark' ? 'light' : 'dark';
     try { localStorage.setItem(KEY, next); } catch (err) {}
     apply(next);
-    updateLabels();
   });
 })();
