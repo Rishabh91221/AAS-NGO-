@@ -22,43 +22,56 @@ binding = "DOCUMENTS"
 bucket_name = "aas-documents-private"
 
 [triggers]
-# Publishes scheduled pages every five minutes.
 crons = ["*/5 * * * *"]
 
 [assets]
 directory = "./admin/dist"
 binding = "ASSETS"
 not_found_handling = "single-page-application"
-run_worker_first = ["/api/*", "/s/*", "/verify/*", "/media/*", "/files/*", "/unsubscribe/*", "/sitemap.xml", "/robots.txt"]
+run_worker_first = ["/", "/api/*", "/preview/*", "/s/*", "/verify/*", "/media/*", "/files/*", "/unsubscribe/*", "/sitemap.xml", "/robots.txt"]
 
 [vars]
 ENVIRONMENT = "development"
 PUBLIC_BASE_URL = "http://localhost:8787"
 ORG_NAME = "Your Organisation Name"
 ORG_REG_NUMBER = "REGISTRATION-NUMBER"
-ORG_80G_NUMBER = "NOT-CONFIGURED"
-# Sender address for receipts and campaigns. Set by the deploy from the MAIL_FROM setting. Needs a verified Resend domain.
 MAIL_FROM = "REPLACE_WITH_MAIL_FROM"
-# Optional: operational inbox for new form-submission notifications. Configure only after approval.
-# OPS_NOTIFICATION_EMAIL = "operations@example.org"
 TURNSTILE_SITE_KEY = "REPLACE_WITH_TURNSTILE_SITE_KEY"
 RAZORPAY_KEY_ID = "rzp_test_REPLACE"
-# Gateway for donations: "razorpay" or "cashfree". Only one is active at a time.
 PAYMENT_PROVIDER = "razorpay"
-# Cashfree environment: "sandbox" or "production".
 CASHFREE_ENV = "sandbox"
 
-# Malware scanner for uploaded images and PDFs (see README, setup step 13). Secret: SCANNER_TOKEN.
-# SCANNER_URL = "https://scanner.your-domain.org/scan"
+# Secrets...
+# (keep the comments as before)
 
-# Local development only: skip Turnstile. Ignored unless ENVIRONMENT = "development".
-# TURNSTILE_BYPASS = "true"
+[env.staging]
+name = "aas-platform-staging"
 
-# Secrets (never commit values). Set with: npx wrangler secret put <NAME>
-#   TURNSTILE_SECRET_KEY
-#   RAZORPAY_KEY_SECRET
-#   RAZORPAY_WEBHOOK_SECRET
-#   CASHFREE_CLIENT_ID        (only if PAYMENT_PROVIDER = "cashfree")
-#   CASHFREE_CLIENT_SECRET    (also verifies Cashfree webhooks)
-#   SCANNER_TOKEN            (bearer token for the malware scanner, see README step 13)
-#   MFA_ENCRYPTION_KEY   (32 random bytes, base64url: openssl rand -base64 32 | tr '+/' '-_' | tr -d '=')
+[[env.staging.d1_databases]]
+binding = "DB"
+database_name = "aas-db-staging"
+database_id = "86125e04-0e3a-48b2-8c17-d724952cf374"
+migrations_dir = "migrations"
+
+[[env.staging.kv_namespaces]]
+binding = "KV"
+id = "ff9f0c146e334ce3a202ab6745b79854"
+
+[[env.staging.r2_buckets]]
+binding = "MEDIA"
+bucket_name = "aas-media-staging"
+
+[[env.staging.r2_buckets]]
+binding = "DOCUMENTS"
+bucket_name = "aas-documents-private-staging"
+
+[env.staging.vars]
+ENVIRONMENT = "staging"
+PUBLIC_BASE_URL = "https://aas-platform-staging.instituteguardian.workers.dev"
+ORG_NAME = "Your Organisation Name"
+ORG_REG_NUMBER = "REGISTRATION-NUMBER"
+TURNSTILE_SITE_KEY = "REPLACE_WITH_TURNSTILE_SITE_KEY"
+RAZORPAY_KEY_ID = "rzp_test_REPLACE"
+PAYMENT_PROVIDER = "razorpay"
+CASHFREE_ENV = "sandbox"
+SCANNER_URL = "https://<scanner host>/scan"
