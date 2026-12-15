@@ -57,7 +57,6 @@ const COLOURS: [keyof Palette, string][] = [
 const START_LIGHT: Palette = { bg: '#faf8f4', surface: '#ffffff', text: '#1b1f1d', muted: '#55605a', brand: '#0f5c4a', brandInk: '#ffffff', border: '#e3e0d8', focus: '#1a6fd6' };
 const START_DARK: Palette = { bg: '#0e1412', surface: '#161e1b', text: '#eef2ef', muted: '#a5b1aa', brand: '#5fd3b4', brandInk: '#0e1412', border: '#26322d', focus: '#7db8ff' };
 
-// Same pairs and thresholds as the server (contrastPairs in src/site/config.ts).
 const PAIRS: { name: string; a: keyof Palette; b: keyof Palette; min: number }[] = [
   { name: 'Text on page background', a: 'text', b: 'bg', min: 4.5 },
   { name: 'Text on cards', a: 'text', b: 'surface', min: 4.5 },
@@ -108,10 +107,23 @@ export function SiteSettings() {
     }
   }
 
+  // ALL hooks must run before any conditional return.
   useEffect(() => {
     load().catch(() => setMsg('Could not load site settings.'));
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
+
+  const dirty = !!state && !!draft && JSON.stringify(state.draft) !== JSON.stringify(draft);
+
+  useEffect(() => {
+    if (!dirty) return;
+    const onBeforeUnload = (event: BeforeUnloadEvent) => {
+      event.preventDefault();
+      event.returnValue = '';
+    };
+    window.addEventListener('beforeunload', onBeforeUnload);
+    return () => window.removeEventListener('beforeunload', onBeforeUnload);
+  }, [dirty]);
 
   if (!state || !draft) return <p className="muted">{msg || 'Loading site settings…'}</p>;
 
@@ -146,17 +158,6 @@ export function SiteSettings() {
     await run('Sent back to the editor.', () => api.post('/api/site/return', { note }));
   }
 
-  const dirty = JSON.stringify(state.draft) !== JSON.stringify(draft);
-
-  useEffect(() => {
-    if (!dirty) return;
-    const onBeforeUnload = (event: BeforeUnloadEvent) => {
-      event.preventDefault();
-      event.returnValue = '';
-    };
-    window.addEventListener('beforeunload', onBeforeUnload);
-    return () => window.removeEventListener('beforeunload', onBeforeUnload);
-  }, [dirty]);
   const statusText =
     state.reviewStatus === 'submitted'
       ? 'Waiting for approval. An administrator who did not submit it must approve it.'
@@ -371,7 +372,6 @@ const PAGE_FORMS: [FormKey, string][] = [
   ['support', 'Support (donations)'],
 ];
 
-/** Wording entries grouped in the order the server lists them. */
 function wordingGroups(entries: WordingEntry[]): [string, WordingEntry[]][] {
   const groups = new Map<string, WordingEntry[]>();
   for (const e of entries) groups.set(e.group, [...(groups.get(e.group) ?? []), e]);
