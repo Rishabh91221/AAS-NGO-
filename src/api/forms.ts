@@ -74,14 +74,12 @@ const FieldsSchema = z
     return out;
   });
 
-/** Checks a form definition sent by an editor. Labels are stored as plain text and escaped on output. */
 export function parseFields(input: unknown): Parsed<FormField[]> {
   const result = FieldsSchema.safeParse(input);
   if (!result.success) return { ok: false, error: result.error.issues[0]?.message ?? 'invalid_fields' };
   return { ok: true, value: result.data };
 }
 
-/** Checks a public submission against the form's fields. Returns the values to store. */
 export function validateSubmission(fields: FormField[], data: Record<string, unknown>): Parsed<Record<string, string | number | boolean>> {
   const out: Record<string, string | number | boolean> = {};
   for (const f of fields) {
@@ -129,7 +127,7 @@ function fieldsOf(row: { fields_json: string }): FormField[] {
 }
 
 /** Renders a public form. Every label and option is escaped. */
-export function renderFormHtml(form: { key: string; title: string; intro: string; fields: FormField[] }, lang: string): string {
+export function renderFormHtml(form: { key: string; title: string; intro: string; fields: FormField[] }, lang: string, turnstileSiteKey: string): string {
   const controls = form.fields
     .map((f) => {
       const id = `f-${f.key}`;
@@ -150,7 +148,7 @@ export function renderFormHtml(form: { key: string; title: string; intro: string
 <form method="post" action="/s/${escapeHtml(lang)}/forms/${escapeHtml(form.key)}" class="form">
   <input type="hidden" name="lang" value="${escapeHtml(lang)}">
   ${controls}
-  <div class="cf-turnstile-slot"></div>
+  <div class="cf-turnstile" data-sitekey="${escapeHtml(turnstileSiteKey)}"></div>
   <button type="submit" class="btn btn-primary">${lang === 'hi' ? 'भेजें' : 'Send'}</button>
 </form>`;
 }
@@ -210,7 +208,6 @@ formAdminRoutes.post('/definitions', requirePermission('cms.write'), async (c) =
   return c.json({ ok: true, id }, 201);
 });
 
-/** Any edit returns the form to draft and closes it until it is approved again. */
 formAdminRoutes.put('/definitions/:id', requirePermission('cms.write'), async (c) => {
   const user = c.get('user');
   const id = c.req.param('id');
@@ -240,7 +237,6 @@ formAdminRoutes.post('/definitions/:id/submit', requirePermission('cms.write'), 
   return c.json({ ok: true });
 });
 
-/** Approving a form also opens it for submissions. */
 formAdminRoutes.post('/definitions/:id/approve', requirePermission('cms.publish'), requireStepUp, async (c) => {
   const user = c.get('user');
   const id = c.req.param('id');
@@ -273,7 +269,6 @@ formAdminRoutes.get('/definitions/:id/submissions', requirePermission('cms.write
   const formId = c.req.param('id');
   const form = await c.env.DB.prepare('SELECT id FROM form_definitions WHERE id = ?').bind(formId).first();
   if (!form) return c.json({ error: 'not_found' }, 404);
-  // Paginated and filtered. The cursor is "<submitted_at>:<id>" from the last row of the previous page.
   const limitRaw = c.req.query('limit') === undefined ? 50 : Number(c.req.query('limit'));
   if (!Number.isInteger(limitRaw) || limitRaw < 1 || limitRaw > 100) return c.json({ error: 'invalid_limit' }, 400);
   const status = c.req.query('status') ?? 'all';
@@ -299,7 +294,6 @@ formAdminRoutes.get('/definitions/:id/submissions', requirePermission('cms.write
     params.push(beforeTime, beforeTime, beforeId);
   }
   if (q) {
-    // Escape LIKE wildcards so the search text is matched literally.
     clauses.push("data_json LIKE ? ESCAPE '\\'");
     params.push(`%${q.replace(/[\\%_]/g, (ch) => '\\' + ch)}%`);
   }
@@ -386,14 +380,6 @@ formAdminRoutes.post('/definitions/:id/submissions/:submissionId/handled', requi
   return c.json({ ok: true });
 });
 
-/**
- * Secure CSV export of form submissions.
- * - Requires cms.publish (higher privilege than ordinary write).
- * - Caps rows to limit formula-injection and data-exfiltration risk.
- * - Escapes every cell and prefixes dangerous values with a single quote.
- * - Honours optional per-form redaction list (export_redact_fields).
- * - Writes an audit event with row count.
- */
 formAdminRoutes.get('/definitions/:id/submissions/export.csv', requirePermission('cms.publish'), requireStepUp, async (c) => {
   const formId = c.req.param('id');
   const user = c.get('user');
@@ -416,7 +402,6 @@ formAdminRoutes.get('/definitions/:id/submissions/export.csv', requirePermission
 
   const limit = Math.min(2000, Math.max(1, Number(c.req.query('limit') ?? 500)));
 
-  // Optional inclusive date range on submission time (UTC days). Invalid input is rejected, not ignored.
   const fromRaw = c.req.query('from');
   const toRaw = c.req.query('to');
   const DAY = /^\d{4}-\d{2}-\d{2}$/;
@@ -480,7 +465,7 @@ formAdminRoutes.get('/definitions/:id/submissions/export.csv', requirePermission
     detail: { rows: rows.results.length, limit, redacted: [...redact] },
   });
 
-  const body = '\uFEFF' + lines.join('\r\n') + '\r\n'; // BOM for Excel + CRLF
+  const body = '\uFEFF' + lines.join('\r\n') + '\r\n';
   const filename = `form-${form.key}-submissions-${new Date().toISOString().slice(0, 10)}.csv`;
   return new Response(body, {
     headers: {
@@ -492,11 +477,8 @@ formAdminRoutes.get('/definitions/:id/submissions/export.csv', requirePermission
   });
 });
 
-/** Escape a CSV cell and neutralise formula injection (Excel/LibreOffice). */
 function csvEscape(value: string): string {
   let s = String(value ?? '');
-  // Prefix values that look like formulas or commands so spreadsheets treat them as text.
-  // Spreadsheets ignore leading spaces and control characters before a formula, so check past them.
   if (/^[\s\u0000-\u001f]*[=+\-@]/.test(s)) s = "'" + s;
   if (/[",\r\n]/.test(s)) return `"${s.replace(/"/g, '""')}"`;
   return s;
@@ -509,7 +491,7 @@ export function publicFormRoutes(loadForm: (env: Env, key: string) => Promise<{ 
     const lang = c.req.param('lang') === 'hi' ? 'hi' : 'en';
     const form = await loadForm(c.env, c.req.param('key'));
     if (!form) return c.notFound();
-    return c.html(renderFormHtml(form, lang));
+    return c.html(renderFormHtml(form, lang, c.env.TURNSTILE_SITE_KEY));
   });
   routes.post('/:lang/forms/:key', async (c) => {
     const lang = c.req.param('lang') === 'hi' ? 'hi' : 'en';
@@ -535,7 +517,6 @@ export function publicFormRoutes(loadForm: (env: Env, key: string) => Promise<{ 
          ON CONFLICT(day, form_id) DO UPDATE SET submissions = submissions + 1`,
       ).bind(submittedAt, form.id),
     ];
-    // The notification is part of the same D1 batch as the submission. The event carries IDs only.
     if (c.env.OPS_NOTIFICATION_EMAIL) {
       statements.push(c.env.DB.prepare(
         `INSERT INTO event_outbox(id, event_type, payload) VALUES (?, 'form.submitted', ?)`
