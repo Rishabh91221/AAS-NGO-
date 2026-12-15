@@ -116,8 +116,7 @@ export async function layout(o: LayoutOptions): Promise<string> {
         <li class="lang-item"><a class="lang" href="${otherLangPath(o.lang, o.path)}" hreflang="${o.lang === 'en' ? 'hi' : 'en'}">${o.lang === 'en' ? 'हिन्दी' : 'English'}</a></li>
       </ul></nav>
       <div class="bar-actions">
-        <a class="lang" href="${otherLangPath(o.lang, o.path)}" hreflang="${o.lang === 'en' ? 'hi' : 'en'}">${o.lang === 'en' ? 'हिन्दी' : 'English'}</a>
-        <button type="button" class="theme-toggle" data-theme-toggle aria-label="${o.lang === 'hi' ? 'थीम बदलें' : 'Toggle theme'}">${o.lang === 'hi' ? 'थीम' : 'Theme'}</button>
+        <button type="button" class="theme-toggle" data-theme-toggle aria-label="${o.lang === 'hi' ? 'थीम बदलें' : 'Toggle dark mode'}" aria-pressed="false" title="${o.lang === 'hi' ? 'थीम बदलें' : 'Toggle dark mode'}">☾</button>
         <button type="button" class="btn btn--ghost btn--sm search-toggle" data-dialog-open="site-search" aria-haspopup="dialog">${o.lang === 'hi' ? 'खोजें' : 'Search'}</button>
         <a class="btn btn-primary" href="${escapeHtml(resolveHref(site.header.donate.href, o.lang))}">${escapeHtml(L(site.header.donate.label))}</a>
         <button type="button" class="menu-toggle" aria-expanded="false" aria-controls="site-nav"
