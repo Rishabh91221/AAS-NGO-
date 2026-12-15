@@ -120,7 +120,7 @@ sitePages.get('/s/:lang', async (c) => {
       <div class="wrap home-hero__inner">
         <p class="eyebrow">${homeT('NGO · Prayagraj · Since 2024', 'NGO · प्रयागराज · वर्ष 2024 से')}</p>
           <h1>${homeT('Be the change<br>you want to see.', 'बदलाव वही बनो<br>जो तुम देखना चाहते हो।')}</h1>
-          <p class="lead">${homeT('AAS — Aspire Acquire Support is a volunteer-led NGO working with underprivileged children in Prayagraj. Every Sunday we teach, feed, check health and give hope.', 'AAS एक स्वयंसेवक-नेतृत्व वाला संगठन है जो प्रयागराज के वंचित बच्चों के साथ काम करता है। हर रविवार हम पढ़ाते हैं, खाना खिलाते हैं, स्वास्थ्य जाँच करते हैं और आशा देते हैं।')}</p>
+          <p class="lead">${homeT('Learning, meals, health and hope for children in Prayagraj — every Sunday.', 'प्रयागराज के बच्चों के लिए हर रविवार शिक्षा, भोजन, स्वास्थ्य और आशा।')}</p>
         <div class="actions">
           <a class="btn btn-primary btn--lg" href="/s/${lang}/support">${escapeHtml(t.donate)}</a>
           <a class="btn btn--lg" href="/s/${lang}/join">${homeT('Volunteer or join', 'स्वयंसेवक बनें')}</a>
@@ -130,7 +130,8 @@ sitePages.get('/s/:lang', async (c) => {
     </section>
     <section class="home-mission wrap">
       <p class="home-kicker">${homeT('Who we are', 'हम कौन हैं')}</p>
-      <p class="home-statement">${homeT('We educate, empower and uplift — and we account for what we do. We started with a few volunteers and a blue tarp. Today more than a hundred children sit with us every Sunday to read, write, learn English, do PT, and smile. We do not just give things — we give time, love and confidence.', 'हम शिक्षा देते हैं, सशक्त बनाते हैं और उत्थान करते हैं — और अपने काम का हिसाब देते हैं। हमने कुछ स्वयंसेवकों और नीले तिरपाल से शुरुआत की। आज हर रविवार सौ से अधिक बच्चे हमारे साथ पढ़ते, लिखते, अंग्रेज़ी सीखते, PT करते और मुस्कुराते हैं। हम केवल सामान नहीं देते — अपना समय, प्यार और विश्वास देते हैं।')}</p>
+      <p class="home-statement">${homeT('Educate. Empower. Uplift.', 'शिक्षित करें। सशक्त बनाएँ। उत्थान करें।')}</p>
+      <p class="home-statement-copy">${homeT('Every Sunday, volunteers turn a simple tarp into a classroom — giving children lessons, care and confidence.', 'हर रविवार स्वयंसेवक एक साधारण तिरपाल को कक्षा में बदल देते हैं — बच्चों को पढ़ाई, देखभाल और आत्मविश्वास देते हैं।')}</p>
     </section>
     ${projects.results.length ? `<section class="home-block wrap" aria-labelledby="home-work">
       <div class="home-block__head"><h2 id="home-work">${homeT('Our work', 'हमारा काम')}</h2><a href="/s/${lang}/projects">${homeT('All programmes', 'सभी कार्यक्रम')}</a></div>
@@ -143,7 +144,7 @@ sitePages.get('/s/:lang', async (c) => {
     <section class="home-cta wrap" aria-labelledby="home-cta">
       <div>
         <h2 id="home-cta">${homeT('Give time or support', 'समय या सहयोग दें')}</h2>
-        <p>${homeT('Give time or support. Volunteers and donors make every programme possible. Support securely via Cashfree, or contact us on WhatsApp for UPI or pickup details.', 'समय या सहयोग दें। स्वयंसेवक और दाता हर कार्यक्रम को संभव बनाते हैं। Cashfree से सुरक्षित सहयोग दें, या UPI या सामान लेने के लिए WhatsApp से संपर्क करें।')}</p>
+        <p>${homeT('Volunteer for a Sunday or support a programme securely through Cashfree. Prefer UPI or pickup? WhatsApp us.', 'रविवार में स्वयंसेवा करें या Cashfree से सुरक्षित सहयोग दें। UPI या सामान देना हो तो WhatsApp करें।')}</p>
       </div>
       <div class="actions">
         <a class="btn btn-primary" href="/s/${lang}/support">${escapeHtml(t.donate)}</a>
