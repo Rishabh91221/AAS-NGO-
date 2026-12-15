@@ -24,11 +24,6 @@ export interface LayoutOptions {
   site?: SiteConfig;
 }
 
-/**
- * Shell shared by every public page. Navigation, footer, identity, announcement and theme
- * come from the published site configuration. Every value is escaped or comes from a
- * validated, allow-listed field.
- */
 export async function layout(o: LayoutOptions): Promise<string> {
   const site = o.site ?? (await loadPublishedConfig(o.env));
   const L = (b: { en: string; hi: string }) => pick(b, o.lang);
@@ -84,6 +79,14 @@ export async function layout(o: LayoutOptions): Promise<string> {
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
+  <script>
+    (function(){
+      try {
+        var t = localStorage.getItem('aas-theme');
+        if (t === 'dark' || t === 'light') document.documentElement.setAttribute('data-theme', t);
+      } catch(e){}
+    })();
+  </script>
   <title>${escapeHtml(o.title)} | ${escapeHtml(name)}</title>
   ${desc ? `<meta name="description" content="${escapeHtml(desc)}">` : ''}
   <link rel="canonical" href="${escapeHtml(canonical)}">
@@ -114,6 +117,7 @@ export async function layout(o: LayoutOptions): Promise<string> {
       </ul></nav>
       <div class="bar-actions">
         <a class="lang" href="${otherLangPath(o.lang, o.path)}" hreflang="${o.lang === 'en' ? 'hi' : 'en'}">${o.lang === 'en' ? 'हिन्दी' : 'English'}</a>
+        <button type="button" class="theme-toggle" data-theme-toggle aria-label="${o.lang === 'hi' ? 'थीम बदलें' : 'Toggle theme'}">${o.lang === 'hi' ? 'थीम' : 'Theme'}</button>
         <button type="button" class="btn btn--ghost btn--sm search-toggle" data-dialog-open="site-search" aria-haspopup="dialog">${o.lang === 'hi' ? 'खोजें' : 'Search'}</button>
         <a class="btn btn-primary" href="${escapeHtml(resolveHref(site.header.donate.href, o.lang))}">${escapeHtml(L(site.header.donate.label))}</a>
         <button type="button" class="menu-toggle" aria-expanded="false" aria-controls="site-nav"
