@@ -171,11 +171,11 @@ export function contrastPairs(p: Palette): { name: string; a: string; b: string;
 // ---------------------------------------------------------------- defaults
 
 const DEFAULT_PAGES: SiteConfig['pages'] = {
-  events: { title: { en: 'Events', hi: 'कार्यक्रम' }, intro: { en: '', hi: '' } },
-  projects: { title: { en: 'Our work', hi: 'हमारा काम' }, intro: { en: '', hi: '' } },
-  impact: { title: { en: 'Impact', hi: 'प्रभाव' }, intro: { en: '', hi: '' } },
-  join: { title: { en: 'Become a member or volunteer', hi: 'सदस्यता और स्वयंसेवा' }, intro: { en: '', hi: '' }, open: true },
-  contact: { title: { en: 'Contact us', hi: 'संपर्क करें' }, intro: { en: '', hi: '' }, open: true },
+  events: { title: { en: 'Events', hi: 'कार्यक्रम' }, intro: { en: 'See every Sunday, camp, distribution and community event.', hi: 'हर रविवार, शिविर, वितरण और सामुदायिक कार्यक्रम देखें।' } },
+  projects: { title: { en: 'Our work', hi: 'हमारा काम' }, intro: { en: 'Education, wellbeing and everyday support for children and families in Prayagraj.', hi: 'प्रयागराज के बच्चों और परिवारों के लिए शिक्षा, स्वास्थ्य और दैनिक सहायता।' } },
+  impact: { title: { en: 'Impact', hi: 'प्रभाव' }, intro: { en: 'Verified progress from AAS programmes and Sunday outreach.', hi: 'AAS कार्यक्रमों और रविवार की गतिविधियों की सत्यापित प्रगति।' } },
+  join: { title: { en: 'Join us or support', hi: 'हमसे जुड़ें या सहयोग दें' }, intro: { en: 'Join the next Sunday class in Prayagraj, or support books, blankets, ration and stationery.', hi: 'प्रयागराज की अगली रविवार कक्षा में जुड़ें, या किताबें, कंबल, राशन और स्टेशनरी का सहयोग दें।' }, open: true },
+  contact: { title: { en: 'Contact AAS', hi: 'AAS से संपर्क करें' }, intro: { en: 'Below Naini Bridge, Prayagraj · Every Sunday, 9:00 AM · WhatsApp +91 8863683311', hi: 'नाइनी ब्रिज के नीचे, प्रयागराज · हर रविवार, सुबह 9:00 बजे · WhatsApp +91 8863683311', }, open: true },
   support: {
     title: { en: 'Support AAS', hi: 'AAS को सहयोग दें' },
     intro: {
@@ -193,24 +193,20 @@ export function defaultSiteConfig(env: Pick<Env, 'ORG_NAME'>): SiteConfig {
   return {
     version: 1,
     identity: {
-      name: { en: env.ORG_NAME, hi: env.ORG_NAME },
-      tagline: { en: '', hi: '' },
+      name: { en: 'AAS — Aspire Acquire Support', hi: 'AAS — आस्पायर अक्वायर सपोर्ट' },
+      tagline: { en: 'Be the change you want to see.', hi: 'बदलाव वही बनो जो तुम दुनिया में देखना चाहते हो।' },
       logoMediaId: null,
     },
     header: {
       nav: [
+        nav('About', 'हमारे बारे में', '/our-story'),
         nav(n.work, h.work, '/projects'),
         nav(n.events, h.events, '/events'),
-        nav(n.impact, h.impact, '/impact'),
+        nav('Gallery', 'गैलरी', '/gallery'),
+        nav('Team', 'टीम', '/people'),
         nav(n.join, h.join, '/join'),
         nav(n.support, h.support, '/support'),
-        // Resources is left out of the top menu until its pages are published;
-        // the footer keeps its Resources column.
-        nav(n.transparency, h.transparency, '/transparency'),
-        nav(n.contact, h.contact, '/contact'),
-        nav('Gallery', 'गैलरी', '/gallery'),
-        nav('Stories', 'कहानियाँ', '/stories'),
-        nav('People', 'लोग', '/people'),
+        nav(n.impact, h.impact, '/impact'),
       ],
       donate: nav(T.en.donate, T.hi.donate, '/support'),
       announcement: { enabled: false, text: { en: '', hi: '' }, href: '' },
@@ -225,7 +221,10 @@ export function defaultSiteConfig(env: Pick<Env, 'ORG_NAME'>): SiteConfig {
         nav(n.transparency, h.transparency, '/transparency'),
         nav(n.contact, h.contact, '/contact'),
       ],
-      socials: [],
+      socials: [
+        { label: 'Instagram @ranashivpratapsingh', href: 'https://instagram.com/ranashivpratapsingh' },
+        { label: 'Instagram @AAS_INDIA', href: 'https://instagram.com/AAS_INDIA' },
+      ],
     },
     themes: { active: null, list: {} },
     pages: structuredClone(DEFAULT_PAGES),

@@ -16,6 +16,7 @@ export const securityHeaders: MiddlewareHandler = async (c, next) => {
       "script-src 'self' https://challenges.cloudflare.com https://checkout.razorpay.com https://sdk.cashfree.com",
       "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com",
       "img-src 'self' data: blob:",
+      "media-src 'self'",
       "font-src 'self' https://fonts.gstatic.com",
       "connect-src 'self' https://challenges.cloudflare.com https://api.razorpay.com https://lumberjack.razorpay.com https://sdk.cashfree.com https://*.cashfree.com",
       "frame-src 'self' https://challenges.cloudflare.com https://api.razorpay.com https://checkout.razorpay.com https://*.cashfree.com",

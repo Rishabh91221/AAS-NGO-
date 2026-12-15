@@ -47,10 +47,10 @@ describe('default configuration', () => {
     const result = validateSiteConfig(defaultSiteConfig(env));
     expect(result.ok).toBe(true);
     if (!result.ok) return;
-    // Gallery, Stories and People were added to the default menu with the editorial work.
-    expect(result.config.header.nav).toHaveLength(10);
+    // The default menu follows the refined AAS content pack.
+    expect(result.config.header.nav).toHaveLength(8);
     const hrefs = result.config.header.nav.map((n) => n.href);
-    expect(hrefs).toEqual(expect.arrayContaining(['/gallery', '/stories', '/people']));
+    expect(hrefs).toEqual(expect.arrayContaining(['/our-story', '/gallery', '/people', '/support']));
     expect(result.config.footer.columns).toHaveLength(6);
     expect(result.config.themes.active).toBe(null);
   });

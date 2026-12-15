@@ -4,6 +4,19 @@ import { blocksToText, parseStoredBlocks, renderBlocks, validateBlocks } from '.
 const card = { type: 'cards', items: [{ title: 'Schools', text: 'Books and fees', href: '/programme-education' }] };
 
 describe('new block types: validation', () => {
+  it('validates media slider slides and settings', () => {
+    const r = validateBlocks([{ type: 'media-slider', slides: [
+      { type: 'image', mediaId: 'abcdefgh', alt: 'Children learning', caption: 'At the centre' },
+      { type: 'video', mediaId: 'ijklmnop', posterMediaId: 'qrstuvwx', caption: 'A short programme clip' },
+    ], autoplay: true, interval: 5, dots: true, arrows: true, size: 'hero' }]);
+    expect(r.ok).toBe(true);
+  });
+
+  it('rejects incomplete or oversized media sliders', () => {
+    expect(validateBlocks([{ type: 'media-slider', slides: [{ type: 'image', mediaId: 'abcdefgh', alt: '' }], autoplay: false, interval: 5, dots: true, arrows: true, size: 'large' }]).ok).toBe(false);
+    expect(validateBlocks([{ type: 'media-slider', slides: [], autoplay: false, interval: 5, dots: true, arrows: true, size: 'large' }]).ok).toBe(false);
+    expect(validateBlocks([{ type: 'media-slider', slides: [{ type: 'video', mediaId: 'abcdefgh' }], autoplay: false, interval: 2, dots: true, arrows: true, size: 'large' }]).ok).toBe(false);
+  });
   it('accepts hero, cards, stats, faq and cta', () => {
     const r = validateBlocks([
       { type: 'hero', title: 'Help children learn', text: 'Every rupee counts', label: 'Donate', href: '/support' },
@@ -55,6 +68,17 @@ describe('new block types: validation', () => {
 });
 
 describe('new block types: rendering', () => {
+  it('renders an accessible media slider shell with escaped captions', () => {
+    const r = validateBlocks([{ type: 'media-slider', slides: [
+      { type: 'image', mediaId: 'abcdefgh', alt: 'A <child>', caption: '<b>Caption</b>' },
+    ], autoplay: true, interval: 6, dots: true, arrows: true, size: 'large' }]);
+    if (!r.ok) throw new Error('setup');
+    const html = renderBlocks(r.blocks);
+    expect(html).toContain('role="region"');
+    expect(html).toContain('aria-roledescription="carousel"');
+    expect(html).toContain('&lt;b&gt;Caption&lt;/b&gt');
+    expect(html).toContain('media-slider--large');
+  });
   it('escapes every text field', () => {
     const v = validateBlocks([
       { type: 'hero', title: '<img src=x onerror=alert(1)>' },

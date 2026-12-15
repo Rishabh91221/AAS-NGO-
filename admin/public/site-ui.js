@@ -10,6 +10,102 @@
     hi: { prev: 'पिछली छवि', next: 'अगली छवि', close: 'बंद करें', viewer: 'छवि दर्शक', zoom: 'ज़ूम करने के लिए क्लिक करें', noResults: 'कोई मेल खाता पृष्ठ नहीं', results: 'परिणाम' }
   }[LANG];
 
+  // ---------- Media slider: fade, keyboard, swipe and consent-safe public media ----------
+  function initMediaSlider(root) {
+    var slides = Array.prototype.slice.call(root.querySelectorAll('.media-slider__slide'));
+    var dots = Array.prototype.slice.call(root.querySelectorAll('[data-slide]'));
+    var prev = root.querySelector('[data-slider-prev]');
+    var next = root.querySelector('[data-slider-next]');
+    if (!slides.length) return;
+    var index = 0;
+    var timer = null;
+    var hover = false;
+    var focusInside = false;
+    var reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    var autoplay = root.getAttribute('data-autoplay') === 'true';
+    var interval = Math.max(3, Math.min(15, Number(root.getAttribute('data-interval')) || 5)) * 1000;
+
+    function stopTimer() {
+      if (timer) { window.clearTimeout(timer); timer = null; }
+    }
+    function pauseVideos() {
+      slides.forEach(function (slide) {
+        var video = slide.querySelector('video');
+        if (video) video.pause();
+      });
+    }
+    function syncSlide(playVideo) {
+      slides.forEach(function (slide, i) {
+        var active = i === index;
+        slide.classList.toggle('is-active', active);
+        slide.setAttribute('aria-hidden', active ? 'false' : 'true');
+        var video = slide.querySelector('video');
+        if (video) {
+          if (active && playVideo && autoplay && !reduceMotion) {
+            video.play().catch(function () {});
+          } else {
+            video.pause();
+          }
+        }
+      });
+      dots.forEach(function (dot, i) {
+        var active = i === index;
+        dot.setAttribute('aria-selected', active ? 'true' : 'false');
+        dot.tabIndex = active ? 0 : -1;
+      });
+    }
+    function schedule() {
+      stopTimer();
+      if (!autoplay || reduceMotion || hover || focusInside || document.hidden) return;
+      var active = slides[index];
+      var video = active ? active.querySelector('video') : null;
+      if (!video) timer = window.setTimeout(function () { go(index + 1); }, interval);
+    }
+    function go(nextIndex) {
+      if (!slides.length) return;
+      index = (nextIndex + slides.length) % slides.length;
+      stopTimer();
+      syncSlide(true);
+      schedule();
+    }
+    slides.forEach(function (slide, i) {
+      if (i !== 0) slide.setAttribute('aria-hidden', 'true');
+      var video = slide.querySelector('video');
+      if (video) video.addEventListener('ended', function () { if (i === index) go(index + 1); });
+    });
+    syncSlide(true);
+    if (prev) prev.addEventListener('click', function () { go(index - 1); });
+    if (next) next.addEventListener('click', function () { go(index + 1); });
+    dots.forEach(function (dot, i) { dot.addEventListener('click', function () { go(i); }); });
+    root.addEventListener('keydown', function (e) {
+      if (e.key === 'ArrowLeft') { e.preventDefault(); go(index - 1); }
+      if (e.key === 'ArrowRight') { e.preventDefault(); go(index + 1); }
+    });
+    root.addEventListener('mouseenter', function () { hover = true; stopTimer(); pauseVideos(); });
+    root.addEventListener('mouseleave', function () { hover = false; syncSlide(true); schedule(); });
+    root.addEventListener('focusin', function () { focusInside = true; stopTimer(); });
+    root.addEventListener('focusout', function () {
+      window.setTimeout(function () {
+        focusInside = root.contains(document.activeElement);
+        if (!focusInside) schedule();
+      }, 0);
+    });
+    document.addEventListener('visibilitychange', function () {
+      if (document.hidden) { stopTimer(); pauseVideos(); }
+      else { syncSlide(true); schedule(); }
+    });
+    var startX = null;
+    root.addEventListener('touchstart', function (e) { startX = e.changedTouches && e.changedTouches[0] ? e.changedTouches[0].clientX : null; }, { passive: true });
+    root.addEventListener('touchend', function (e) {
+      if (startX === null || !e.changedTouches || !e.changedTouches[0]) return;
+      var dx = e.changedTouches[0].clientX - startX;
+      startX = null;
+      if (Math.abs(dx) > 40) go(dx < 0 ? index + 1 : index - 1);
+    }, { passive: true });
+    schedule();
+  }
+  document.querySelectorAll('[data-media-slider]').forEach(initMediaSlider);
+
   // ---------- Tabs: arrow keys, Home and End, roving tabindex ----------
   function initTabs(root) {
     var tabs = Array.prototype.slice.call(root.querySelectorAll('[role="tab"]'));

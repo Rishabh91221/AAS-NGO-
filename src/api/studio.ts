@@ -6,7 +6,7 @@ import { randomToken } from '../lib/crypto';
 import { logAudit } from '../audit';
 import { requireCsrf } from '../security/csrf';
 import { requirePermission, requireSession } from '../security/session';
-import { blocksToText, legacyBlocksFromText, parseStoredBlocks, TEMPLATES, validateBlocks, type Template } from '../studio/blocks';
+import { blocksToText, legacyBlocksFromText, mediaReferences, parseStoredBlocks, TEMPLATES, validateBlocks, type Template } from '../studio/blocks';
 import { syncMediaUsage } from '../media/usage';
 import { LIVE_PREVIEW_HEADERS, renderLivePreview, type PreviewLang } from '../studio/live-preview';
 
@@ -42,12 +42,27 @@ studioRoutes.put('/pages/:id/blocks', requirePermission('cms.write'), async (c) 
 
   // Photos must exist and have recorded consent for publication.
   for (const block of result.blocks) {
-    if (block.type !== 'image') continue;
-    const media = await c.env.DB
-      .prepare('SELECT id FROM media WHERE id = ? AND consent_recorded = 1 AND consent_revoked_at IS NULL')
-      .bind(block.mediaId)
-      .first();
-    if (!media) return c.json({ error: 'invalid_media' }, 400);
+    if (block.type === 'image') {
+      const media = await c.env.DB
+        .prepare("SELECT id, mime FROM media WHERE id = ? AND mime LIKE 'image/%' AND consent_recorded = 1 AND consent_revoked_at IS NULL")
+        .bind(block.mediaId).first();
+      if (!media) return c.json({ error: 'invalid_media' }, 400);
+    }
+    if (block.type === 'media-slider') {
+      for (const slide of block.slides) {
+        if (slide.type === 'image') {
+          const media = await c.env.DB.prepare("SELECT id FROM media WHERE id = ? AND mime LIKE 'image/%' AND consent_recorded = 1 AND consent_revoked_at IS NULL").bind(slide.mediaId).first();
+          if (!media) return c.json({ error: 'invalid_media' }, 400);
+        } else {
+          const media = await c.env.DB.prepare("SELECT id FROM media WHERE id = ? AND mime LIKE 'video/%' AND consent_recorded = 1 AND consent_revoked_at IS NULL").bind(slide.mediaId).first();
+          if (!media) return c.json({ error: 'invalid_media' }, 400);
+          if (slide.posterMediaId) {
+            const poster = await c.env.DB.prepare("SELECT id FROM media WHERE id = ? AND mime LIKE 'image/%' AND consent_recorded = 1 AND consent_revoked_at IS NULL").bind(slide.posterMediaId).first();
+            if (!poster) return c.json({ error: 'invalid_media' }, 400);
+          }
+        }
+      }
+    }
   }
 
   const user = c.get('user');
@@ -95,7 +110,7 @@ studioRoutes.put('/pages/:id/blocks', requirePermission('cms.write'), async (c) 
       )
       .bind(JSON.stringify(result.blocks), text, template, user.id, id),
   ]);
-  await syncMediaUsage(c.env.DB, 'page', id, 'draft-studio', result.blocks.flatMap((block, index) => block.type === 'image' ? [{ mediaId: block.mediaId, fieldKey: `block-${index}` }] : []));
+  await syncMediaUsage(c.env.DB, 'page', id, 'draft-studio', mediaReferences(result.blocks));
   await logAudit(c.env.DB, {
     actorId: user.id,
     action: 'page.save_blocks',

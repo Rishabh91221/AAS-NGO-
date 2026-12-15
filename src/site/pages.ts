@@ -86,9 +86,6 @@ sitePages.get('/s/:lang', async (c) => {
   const projects = await db
     .prepare(`SELECT slug, title_en, title_hi, summary_en, summary_hi FROM projects WHERE status = 'published' ORDER BY updated_at DESC LIMIT 3`)
     .all<{ slug: string; title_en: string; title_hi: string | null; summary_en: string; summary_hi: string | null }>();
-  const stats = await db
-    .prepare(`SELECT COALESCE(SUM(beneficiaries), 0) AS people, COUNT(*) AS programmes FROM projects WHERE status = 'published'`)
-    .first<{ people: number; programmes: number }>();
 
   const eventCards = events.results.map((e) => `
       <article class="card">
@@ -103,17 +100,18 @@ sitePages.get('/s/:lang', async (c) => {
       </article>`).join('');
 
   const homeT = (en: string, hi: string) => (lang === 'hi' ? hi : en);
-  // Figures come only from published projects. Nothing is shown until there is data to show.
-  const statCards = stats && stats.programmes > 0 ? `<dl class="home-stats">
-        <div class="home-stat"><dt>${homeT('People reached', 'लोगों तक पहुँच')}</dt><dd>${stats.people.toLocaleString('en-IN')}</dd></div>
-        <div class="home-stat"><dt>${homeT('Active programmes', 'सक्रिय कार्यक्रम')}</dt><dd>${stats.programmes}</dd></div>
-      </dl>` : '';
+  const statCards = `<dl class="home-stats">
+        <div class="home-stat"><dt>${homeT('Children every Sunday', 'हर रविवार बच्चे')}</dt><dd>100+</dd></div>
+        <div class="home-stat"><dt>${homeT('Sunday classes held', 'आयोजित रविवार कक्षाएँ')}</dt><dd>50+</dd></div>
+        <div class="home-stat"><dt>${homeT('Active volunteers', 'सक्रिय स्वयंसेवक')}</dt><dd>15+</dd></div>
+        <div class="home-stat"><dt>${homeT('Books & notebooks given', 'दिए गए पुस्तकें और कॉपी')}</dt><dd>1000+</dd></div>
+      </dl>`;
   const body = `
     <section class="home-hero">
       <div class="wrap home-hero__inner">
-        <p class="eyebrow">${homeT('Our purpose', 'हमारा उद्देश्य')}</p>
-        <h1>${homeT('Building stronger communities, one programme at a time.', 'समुदायों को मज़बूत बनाना, एक कार्यक्रम से')}</h1>
-        <p class="lead">${homeT('See our work, our impact, and how every rupee is used.', 'AAS के काम, प्रभाव और पारदर्शिता के बारे में जानें।')}</p>
+        <p class="eyebrow">${homeT('NGO · Prayagraj · Since 2024', 'NGO · प्रयागराज · वर्ष 2024 से')}</p>
+          <h1>${homeT('Be the change<br>you want to see.', 'बदलाव वही बनो<br>जो तुम देखना चाहते हो।')}</h1>
+          <p class="lead">${homeT('AAS — Aspire Acquire Support is a volunteer-led NGO working with underprivileged children in Prayagraj. Every Sunday we teach, feed, check health and give hope.', 'AAS एक स्वयंसेवक-नेतृत्व वाला संगठन है जो प्रयागराज के वंचित बच्चों के साथ काम करता है। हर रविवार हम पढ़ाते हैं, खाना खिलाते हैं, स्वास्थ्य जाँच करते हैं और आशा देते हैं।')}</p>
         <div class="actions">
           <a class="btn btn-primary btn--lg" href="/s/${lang}/support">${escapeHtml(t.donate)}</a>
           <a class="btn btn--lg" href="/s/${lang}/join">${homeT('Volunteer or join', 'स्वयंसेवक बनें')}</a>
@@ -123,7 +121,7 @@ sitePages.get('/s/:lang', async (c) => {
     </section>
     <section class="home-mission wrap">
       <p class="home-kicker">${homeT('Who we are', 'हम कौन हैं')}</p>
-      <p class="home-statement">${homeT('We educate, empower and uplift, and we account for what we do.', 'हम शिक्षा देते हैं, सशक्त बनाते हैं और उत्थान करते हैं, और अपने काम का हिसाब देते हैं।')}</p>
+      <p class="home-statement">${homeT('We educate, empower and uplift — and we account for what we do. We started with a few volunteers and a blue tarp. Today more than a hundred children sit with us every Sunday to read, write, learn English, do PT, and smile. We do not just give things — we give time, love and confidence.', 'हम शिक्षा देते हैं, सशक्त बनाते हैं और उत्थान करते हैं — और अपने काम का हिसाब देते हैं। हमने कुछ स्वयंसेवकों और नीले तिरपाल से शुरुआत की। आज हर रविवार सौ से अधिक बच्चे हमारे साथ पढ़ते, लिखते, अंग्रेज़ी सीखते, PT करते और मुस्कुराते हैं। हम केवल सामान नहीं देते — अपना समय, प्यार और विश्वास देते हैं।')}</p>
     </section>
     ${projects.results.length ? `<section class="home-block wrap" aria-labelledby="home-work">
       <div class="home-block__head"><h2 id="home-work">${homeT('Our work', 'हमारा काम')}</h2><a href="/s/${lang}/projects">${homeT('All programmes', 'सभी कार्यक्रम')}</a></div>
@@ -136,7 +134,7 @@ sitePages.get('/s/:lang', async (c) => {
     <section class="home-cta wrap" aria-labelledby="home-cta">
       <div>
         <h2 id="home-cta">${homeT('Give time or support', 'समय या सहयोग दें')}</h2>
-        <p>${homeT('Volunteers and donors make every programme possible. Your gift goes directly to our work.', 'स्वयंसेवक और दाता हर कार्यक्रम को संभव बनाते हैं। आपका सहयोग सीधे हमारे काम तक पहुँचता है।')}</p>
+        <p>${homeT('Give time or support. Volunteers and donors make every programme possible. Support securely via Cashfree, or contact us on WhatsApp for UPI or pickup details.', 'समय या सहयोग दें। स्वयंसेवक और दाता हर कार्यक्रम को संभव बनाते हैं। Cashfree से सुरक्षित सहयोग दें, या UPI या सामान लेने के लिए WhatsApp से संपर्क करें।')}</p>
       </div>
       <div class="actions">
         <a class="btn btn-primary" href="/s/${lang}/support">${escapeHtml(t.donate)}</a>

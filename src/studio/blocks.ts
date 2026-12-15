@@ -32,6 +32,19 @@ export interface FaqItem {
   question: string;
   answer: string;
 }
+export type MediaSliderSlide =
+  | {
+  type: 'image';
+  mediaId: string;
+  alt: string;
+  caption?: string;
+} | {
+  type: 'video';
+  mediaId: string;
+  posterMediaId?: string;
+  caption?: string;
+};
+export type MediaSliderSize = 'medium' | 'large' | 'hero';
 
 /** One run of paragraph text. Bold and italic are the only formats. */
 export interface RichSpan {
@@ -80,11 +93,13 @@ export type Block =
   | { type: 'stats'; items: StatItem[] }
   | { type: 'faq'; items: FaqItem[] }
   | { type: 'cta'; text: string; label: string; href: string }
+  | { type: 'media-slider'; slides: MediaSliderSlide[]; autoplay: boolean; interval: number; dots: boolean; arrows: boolean; size: MediaSliderSize }
   | { type: 'shared'; sectionId: string };
 
 export const BLOCK_TYPES = [
   'heading', 'paragraph', 'quote', 'callout', 'button', 'divider', 'image', 'feed',
   'hero', 'cards', 'stats', 'faq', 'cta', 'shared',
+  'media-slider',
 ] as const;
 
 const LIMITS = {
@@ -107,6 +122,7 @@ const LIMITS = {
   cards: 6,
   stats: 6,
   faqs: 15,
+  sliderSlides: 10,
 } as const;
 
 /** Media ids are random tokens from randomToken(). Anything else is refused. */
@@ -297,6 +313,36 @@ export function validateBlocks(input: unknown, options: ValidateOptions = {}): R
         blocks.push({ type: 'cta', text: t, label, href });
         break;
       }
+      case 'media-slider': {
+        if (!Array.isArray(b.slides) || b.slides.length < 1 || b.slides.length > LIMITS.sliderSlides) return err('invalid_media_slider');
+        if (typeof b.autoplay !== 'boolean' || typeof b.dots !== 'boolean' || typeof b.arrows !== 'boolean') return err('invalid_media_slider');
+        if (typeof b.interval !== 'number' || !Number.isInteger(b.interval) || b.interval < 3 || b.interval > 15) return err('invalid_media_slider');
+        if (b.size !== 'medium' && b.size !== 'large' && b.size !== 'hero') return err('invalid_media_slider');
+        const slides: MediaSliderSlide[] = [];
+        for (const rawSlide of b.slides) {
+          if (!rawSlide || typeof rawSlide !== 'object') return err('invalid_media_slider');
+          const s = rawSlide as Record<string, unknown>;
+          const mediaId = typeof s.mediaId === 'string' ? s.mediaId : '';
+          const caption = optionalText(s.caption, LIMITS.caption);
+          if (!MEDIA_ID_PATTERN.test(mediaId) || caption === null) return err('invalid_media_slider');
+          if (s.type === 'image') {
+            const alt = text(s.alt, LIMITS.alt);
+            if (!alt) return err('invalid_media_slider');
+            slides.push(caption ? { type: 'image', mediaId, alt, caption } : { type: 'image', mediaId, alt });
+          } else if (s.type === 'video') {
+            const posterMediaId = typeof s.posterMediaId === 'string' ? s.posterMediaId : undefined;
+            if (posterMediaId !== undefined && !MEDIA_ID_PATTERN.test(posterMediaId)) return err('invalid_media_slider');
+            const slide: MediaSliderSlide = { type: 'video', mediaId };
+            if (posterMediaId) slide.posterMediaId = posterMediaId;
+            if (caption) slide.caption = caption;
+            slides.push(slide);
+          } else {
+            return err('invalid_media_slider');
+          }
+        }
+        blocks.push({ type: 'media-slider', slides, autoplay: b.autoplay, interval: b.interval, dots: b.dots, arrows: b.arrows, size: b.size });
+        break;
+      }
       case 'shared': {
         if (!allowShared) return err('nested_section');
         const sectionId = typeof b.sectionId === 'string' ? b.sectionId : '';
@@ -360,6 +406,12 @@ export function blocksToText(blocks: Block[]): string {
       case 'cta':
         parts.push(`${b.text}\n${b.label}`);
         break;
+      case 'media-slider':
+        for (const slide of b.slides) {
+          if (slide.type === 'image') parts.push(slide.caption ? `${slide.alt}\n${slide.caption}` : slide.alt);
+          else if (slide.caption) parts.push(slide.caption);
+        }
+        break;
       case 'divider':
       case 'shared':
         // A shared section's text is stored with that section, so it is not repeated here.
@@ -367,6 +419,28 @@ export function blocksToText(blocks: Block[]): string {
     }
   }
   return parts.join('\n\n');
+}
+
+export function mediaSliderReferences(blocks: Block[], blockIndex: number): { mediaId: string; fieldKey: string }[] {
+  const refs: { mediaId: string; fieldKey: string }[] = [];
+  const block = blocks[blockIndex];
+  if (!block || block.type !== 'media-slider') return refs;
+  block.slides.forEach((slide, slideIndex) => {
+    refs.push({ mediaId: slide.mediaId, fieldKey: `block-${blockIndex}-slide-${slideIndex}` });
+    if (slide.type === 'video' && slide.posterMediaId) {
+      refs.push({ mediaId: slide.posterMediaId, fieldKey: `block-${blockIndex}-slide-${slideIndex}-poster` });
+    }
+  });
+  return refs;
+}
+
+export function mediaReferences(blocks: Block[]): { mediaId: string; fieldKey: string }[] {
+  const refs: { mediaId: string; fieldKey: string }[] = [];
+  blocks.forEach((block, blockIndex) => {
+    if (block.type === 'image') refs.push({ mediaId: block.mediaId, fieldKey: `block-${blockIndex}` });
+    if (block.type === 'media-slider') refs.push(...mediaSliderReferences(blocks, blockIndex));
+  });
+  return refs;
 }
 
 /** Text from an older page, shown in the studio as paragraphs so nothing is lost on first edit. */
@@ -457,6 +531,18 @@ export function renderBlocks(blocks: Block[]): string {
           );
         case 'cta':
           return `<section class="cta-block">${paragraphHtml(b.text)}<p>${buttonHtml(b.label, b.href, 'button button-primary')}</p></section>`;
+        case 'media-slider': {
+          const label = b.slides.some((s) => s.type === 'video') ? 'Media slider' : 'Image slider';
+          const slides = b.slides.map((slide, index) => {
+            if (slide.type === 'image') {
+              return `<figure class="media-slider__slide${index === 0 ? ' is-active' : ''}" role="group" aria-roledescription="slide" aria-label="${index + 1} of ${b.slides.length}">${`<img src="/media/${slide.mediaId}" alt="${escapeHtml(slide.alt)}" loading="${index === 0 ? 'eager' : 'lazy'}">`}${slide.caption ? `<figcaption>${escapeHtml(slide.caption)}</figcaption>` : ''}</figure>`;
+            }
+            return `<figure class="media-slider__slide${index === 0 ? ' is-active' : ''}" role="group" aria-roledescription="slide" aria-label="${index + 1} of ${b.slides.length}"><video muted loop playsinline${slide.posterMediaId ? ` poster="/media/${slide.posterMediaId}"` : ''} preload="metadata"><source src="/media/${slide.mediaId}"></video>${slide.caption ? `<figcaption>${escapeHtml(slide.caption)}</figcaption>` : ''}</figure>`;
+          }).join('');
+          const dots = b.dots ? `<div class="media-slider__dots" role="tablist" aria-label="Choose slide">${b.slides.map((_, i) => `<button type="button" role="tab" aria-label="Go to slide ${i + 1}" aria-selected="${i === 0 ? 'true' : 'false'}" data-slide="${i}"${i === 0 ? ' tabindex="0"' : ' tabindex="-1"' }></button>`).join('')}</div>` : '';
+          const arrows = b.arrows ? '<button type="button" class="media-slider__arrow media-slider__arrow--prev" data-slider-prev aria-label="Previous slide">&#8249;</button><button type="button" class="media-slider__arrow media-slider__arrow--next" data-slider-next aria-label="Next slide">&#8250;</button>' : '';
+          return `<section class="media-slider media-slider--${b.size}" data-media-slider data-autoplay="${b.autoplay ? 'true' : 'false'}" data-interval="${b.interval}" tabindex="0" role="region" aria-roledescription="carousel" aria-label="${label}"><div class="media-slider__stage">${slides}</div>${arrows}${dots}</section>`;
+        }
         case 'shared':
           // Saved sections are loaded from the database by renderPageBlocks in render.ts.
           return '';

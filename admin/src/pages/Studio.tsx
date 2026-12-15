@@ -8,13 +8,19 @@ import { RichParagraph, SpanNodes, spansText, type RichSpan } from '../component
 
 type BlockType =
   | 'heading' | 'paragraph' | 'quote' | 'callout' | 'button' | 'divider' | 'image' | 'feed'
-  | 'hero' | 'cards' | 'stats' | 'faq' | 'cta' | 'shared';
+  | 'hero' | 'cards' | 'stats' | 'faq' | 'cta' | 'media-slider' | 'shared';
 type FeedSource = 'impact' | 'activities' | 'reports' | 'transparency';
 type Template = 'article' | 'landing' | 'narrow';
 
 interface CardItem { title: string; text?: string; href?: string }
 interface StatItem { value: string; label: string }
 interface FaqItem { question: string; answer: string }
+type MediaSliderSlide =
+  | {
+  type: 'image'; mediaId: string; alt: string; caption?: string;
+} | {
+  type: 'video'; mediaId: string; posterMediaId?: string; caption?: string;
+}
 
 /** Mirrors the server schema in src/studio/blocks.ts. The server checks again on save. */
 interface Block {
@@ -33,9 +39,15 @@ interface Block {
   title?: string;
   items?: unknown[];
   sectionId?: string;
+  slides?: MediaSliderSlide[];
+  autoplay?: boolean;
+  interval?: number;
+  dots?: boolean;
+  arrows?: boolean;
+  size?: 'medium' | 'large' | 'hero';
 }
 
-interface MediaItem { id: string; alt_text_en: string }
+interface MediaItem { id: string; mime: string; alt_text_en: string }
 interface StudioPage { id: string; title: string; slug: string; lang: string; review_status: string; review_note: string | null; template: Template; blocks: Block[] }
 interface PageSummary { id: string; slug: string; lang: string; title: string }
 interface SectionSummary { id: string; name: string; lang: string; reviewStatus: string; published: boolean }
@@ -68,6 +80,7 @@ const LABELS: Record<BlockType, string> = {
   stats: 'Statistics',
   faq: 'Questions and answers',
   cta: 'Call to action',
+  'media-slider': 'Media slider',
   shared: 'Saved section',
 };
 
@@ -96,6 +109,7 @@ function defaultBlock(type: BlockType): Block {
     case 'stats': return { type, items: [{ value: '0', label: 'Describe the figure' }] };
     case 'faq': return { type, items: [{ question: 'Question?', answer: 'Answer.' }] };
     case 'cta': return { type, text: 'What will you do today?', label: 'Get involved', href: '/join' };
+    case 'media-slider': return { type, slides: [{ type: 'image', mediaId: '', alt: '', caption: '' }], autoplay: false, interval: 5, dots: true, arrows: true, size: 'large' };
     case 'shared': return { type, sectionId: '' };
   }
 }
@@ -620,6 +634,94 @@ export function Studio() {
 
 function BlockFields({ block, media, sections, onChange }: { block: Block; media: MediaItem[]; sections: SectionSummary[]; onChange: (patch: Partial<Block>) => void }) {
   switch (block.type) {
+    case 'media-slider': {
+      const slides = block.slides ?? [];
+      const images = media.filter((m) => m.mime.startsWith('image/'));
+      const videos = media.filter((m) => m.mime.startsWith('video/'));
+      const setSlides = (next: MediaSliderSlide[]) => onChange({ slides: next });
+      return (
+        <div className="grid">
+          <div className="row">
+            <label className="check"><input type="checkbox" checked={block.autoplay ?? false} onChange={(e) => onChange({ autoplay: e.target.checked })} /> Autoplay</label>
+            <label className="check"><input type="checkbox" checked={block.dots ?? true} onChange={(e) => onChange({ dots: e.target.checked })} /> Show dots</label>
+            <label className="check"><input type="checkbox" checked={block.arrows ?? true} onChange={(e) => onChange({ arrows: e.target.checked })} /> Show arrows</label>
+          </div>
+          <label>Image interval (seconds)
+            <input type="number" min={3} max={15} value={block.interval ?? 5} onChange={(e) => onChange({ interval: Math.max(3, Math.min(15, Number(e.target.value) || 3)) })} />
+          </label>
+          <label>Size
+            <select value={block.size ?? 'large'} onChange={(e) => onChange({ size: e.target.value as 'medium' | 'large' | 'hero' })}>
+              <option value="medium">Medium</option>
+              <option value="large">Large</option>
+              <option value="hero">Hero</option>
+            </select>
+          </label>
+          <div className="item-list">
+            {slides.map((slide, i) => (
+              <fieldset className="item" key={i}>
+                <legend>Slide {i + 1} ({slide.type})</legend>
+                <label>Slide type
+                  <select value={slide.type} onChange={(e) => {
+                    const type = e.target.value as 'image' | 'video';
+                    const next = [...slides];
+                    next[i] = type === 'image'
+                      ? { type: 'image', mediaId: '', alt: '', caption: slide.caption }
+                      : { type: 'video', mediaId: '', caption: slide.caption };
+                    setSlides(next);
+                  }}>
+                    <option value="image">Image</option>
+                    <option value="video">Video</option>
+                  </select>
+                </label>
+                {slide.type === 'image' ? (
+                  <>
+                    <label>Image from the library
+                      <select value={slide.mediaId} onChange={(e) => {
+                        const m = images.find((x) => x.id === e.target.value);
+                        const next = [...slides];
+                        next[i] = { ...slide, mediaId: e.target.value, alt: slide.alt || m?.alt_text_en || '' };
+                        setSlides(next);
+                      }}>
+                        <option value="">Choose an image</option>
+                        {images.map((m) => <option key={m.id} value={m.id}>{m.alt_text_en || m.id}</option>)}
+                      </select>
+                    </label>
+                    {!slide.mediaId && <p className="error" role="alert">Choose an image for this slide.</p>}
+                    <label>Alt text (required)<input maxLength={240} value={slide.alt} onChange={(e) => { const next = [...slides]; next[i] = { ...slide, alt: e.target.value }; setSlides(next); }} /></label>
+                    {!slide.alt.trim() && <p className="error" role="alert">Alt text is required for every image.</p>}
+                  </>
+                ) : (
+                  <>
+                    <label>Video from the library
+                      <select value={slide.mediaId} onChange={(e) => { const next = [...slides]; next[i] = { ...slide, mediaId: e.target.value }; setSlides(next); }}>
+                        <option value="">Choose a video</option>
+                        {videos.map((m) => <option key={m.id} value={m.id}>{m.alt_text_en || m.id}</option>)}
+                      </select>
+                    </label>
+                    {!slide.mediaId && <p className="error" role="alert">Choose a video for this slide.</p>}
+                    <label>Poster image (optional)
+                      <select value={slide.posterMediaId ?? ''} onChange={(e) => { const next = [...slides]; next[i] = { ...slide, posterMediaId: e.target.value || undefined }; setSlides(next); }}>
+                        <option value="">No poster</option>
+                        {images.map((m) => <option key={m.id} value={m.id}>{m.alt_text_en || m.id}</option>)}
+                      </select>
+                    </label>
+                  </>
+                )}
+                <label>Caption (optional)<input maxLength={200} value={slide.caption ?? ''} onChange={(e) => { const next = [...slides]; next[i] = { ...slide, caption: e.target.value } as MediaSliderSlide; setSlides(next); }} /></label>
+                {(slide.caption?.length ?? 0) > 200 && <p className="error" role="alert">Keep the caption under 200 characters.</p>}
+                <div className="row-actions">
+                  <button type="button" className="ghost small" disabled={i === 0} onClick={() => { const next = [...slides]; const item = next.splice(i, 1)[0]; if (item) { next.splice(i - 1, 0, item); setSlides(next); } }}>Move up</button>
+                  <button type="button" className="ghost small" disabled={i === slides.length - 1} onClick={() => { const next = [...slides]; const item = next.splice(i, 1)[0]; if (item) { next.splice(i + 1, 0, item); setSlides(next); } }}>Move down</button>
+                  <button type="button" className="ghost small" disabled={slides.length <= 1} onClick={() => setSlides(slides.filter((_, j) => j !== i))}>Remove slide</button>
+                </div>
+              </fieldset>
+            ))}
+            {slides.length < 10 && <button type="button" className="ghost" onClick={() => setSlides([...slides, { type: 'image', mediaId: '', alt: '', caption: '' }])}>Add slide</button>}
+            {slides.length >= 10 && <p className="muted">A slider can contain up to 10 slides.</p>}
+          </div>
+        </div>
+      );
+    }
     case 'image': {
       const chosen = media.find((m) => m.id === block.mediaId);
       return (

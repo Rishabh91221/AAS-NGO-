@@ -8,7 +8,7 @@ import { requireCsrf } from '../security/csrf';
 import { requirePermission, requireSession } from '../security/session';
 import { requireStepUp } from '../security/stepup';
 import { checkApproval, approveRecord, returnRecord, REVIEW_ERROR_STATUS, submitRecord } from '../workflow/review';
-import { parseStoredBlocks, validateBlocks } from '../studio/blocks';
+import { mediaReferences, parseStoredBlocks, validateBlocks, type Block } from '../studio/blocks';
 import { syncMediaUsage } from '../media/usage';
 
 export const sectionRoutes = new Hono<AppEnv>();
@@ -36,6 +36,29 @@ const readSection = (db: D1Database, id: string) =>
     )
     .bind(id)
     .first<SectionRow>();
+
+async function validateSectionMedia(db: D1Database, blocks: Block[]): Promise<boolean> {
+  for (const block of blocks) {
+    if (block.type === 'image') {
+      const media = await db.prepare("SELECT id FROM media WHERE id = ? AND mime LIKE 'image/%' AND consent_recorded = 1 AND consent_revoked_at IS NULL").bind(block.mediaId).first();
+      if (!media) return false;
+    }
+    if (block.type === 'media-slider') {
+      for (const slide of block.slides) {
+        const media = await db.prepare(slide.type === 'image'
+          ? "SELECT id FROM media WHERE id = ? AND mime LIKE 'image/%' AND consent_recorded = 1 AND consent_revoked_at IS NULL"
+          : "SELECT id FROM media WHERE id = ? AND mime LIKE 'video/%' AND consent_recorded = 1 AND consent_revoked_at IS NULL"
+        ).bind(slide.mediaId).first();
+        if (!media) return false;
+        if (slide.type === 'video' && slide.posterMediaId) {
+          const poster = await db.prepare("SELECT id FROM media WHERE id = ? AND mime LIKE 'image/%' AND consent_recorded = 1 AND consent_revoked_at IS NULL").bind(slide.posterMediaId).first();
+          if (!poster) return false;
+        }
+      }
+    }
+  }
+  return true;
+}
 
 sectionRoutes.get('/', requirePermission('cms.read'), async (c) => {
   const rows = await c.env.DB
@@ -81,6 +104,7 @@ sectionRoutes.post('/', requirePermission('cms.write'), async (c) => {
   const blocks = validateBlocks(body?.blocks ?? [], { allowShared: false });
   if (!blocks.ok) return c.json({ error: blocks.error }, 400);
   if (blocks.blocks.length === 0) return c.json({ error: 'empty_section' }, 400);
+  if (!await validateSectionMedia(c.env.DB, blocks.blocks)) return c.json({ error: 'invalid_media' }, 400);
 
   const id = randomToken(12);
   const user = c.get('user');
@@ -90,7 +114,7 @@ sectionRoutes.post('/', requirePermission('cms.write'), async (c) => {
     )
     .bind(id, name, lang, JSON.stringify(blocks.blocks), user.id)
     .run();
-  await syncMediaUsage(c.env.DB, 'section', id, 'draft-studio', blocks.blocks.flatMap((block, index) => block.type === 'image' ? [{ mediaId: block.mediaId, fieldKey: `block-${index}` }] : []));
+  await syncMediaUsage(c.env.DB, 'section', id, 'draft-studio', mediaReferences(blocks.blocks));
   await logAudit(c.env.DB, { actorId: user.id, action: 'section.create', entity: 'section', entityId: id });
   return c.json({ id }, 201);
 });
@@ -103,6 +127,7 @@ sectionRoutes.put('/:id', requirePermission('cms.write'), async (c) => {
   const blocks = validateBlocks(body?.blocks, { allowShared: false });
   if (!blocks.ok) return c.json({ error: blocks.error }, 400);
   if (blocks.blocks.length === 0) return c.json({ error: 'empty_section' }, 400);
+  if (!await validateSectionMedia(c.env.DB, blocks.blocks)) return c.json({ error: 'invalid_media' }, 400);
 
   const user = c.get('user');
   // Any edit returns the section to draft. The published version stays live until a new approval.
@@ -115,7 +140,7 @@ sectionRoutes.put('/:id', requirePermission('cms.write'), async (c) => {
     .bind(JSON.stringify(blocks.blocks), name, user.id, id)
     .run();
   if (!result.meta.changes) return c.json({ error: 'not_found' }, 404);
-  await syncMediaUsage(c.env.DB, 'section', id, 'draft-studio', blocks.blocks.flatMap((block, index) => block.type === 'image' ? [{ mediaId: block.mediaId, fieldKey: `block-${index}` }] : []));
+  await syncMediaUsage(c.env.DB, 'section', id, 'draft-studio', mediaReferences(blocks.blocks));
   await logAudit(c.env.DB, { actorId: user.id, action: 'section.save', entity: 'section', entityId: id });
   return c.json({ ok: true });
 });
@@ -146,7 +171,8 @@ sectionRoutes.post('/:id/approve', requirePermission('cms.publish'), requireStep
     .bind(id)
     .run();
   if (!copied.meta.changes) return c.json({ error: 'changed_during_approval' }, 409);
-  await syncMediaUsage(c.env.DB, 'section', id, 'published-studio', row ? (parseStoredBlocks(row.draft_blocks, { allowShared: false }) ?? []).flatMap((block, index) => block.type === 'image' ? [{ mediaId: block.mediaId, fieldKey: `block-${index}` }] : []) : []);
+  const publishedBlocks = row ? parseStoredBlocks(row.draft_blocks, { allowShared: false }) ?? [] : [];
+  await syncMediaUsage(c.env.DB, 'section', id, 'published-studio', mediaReferences(publishedBlocks));
   await logAudit(c.env.DB, { actorId: user.id, action: 'section.publish', entity: 'section', entityId: id });
   return c.json({ ok: true });
 });

@@ -17,8 +17,8 @@ type Entry = { group: string; en: string; hi: string; vars?: readonly string[] }
 
 const ENTRIES = {
   // ---- Listings: empty states of the live lists
-  eventsEmpty: { group: 'Listings', en: 'No events published yet.', hi: 'अभी कोई कार्यक्रम नहीं।' },
-  projectsEmpty: { group: 'Listings', en: 'Our projects will appear here.', hi: 'हमारे कार्यक्रम यहाँ दिखाई देंगे।' },
+  eventsEmpty: { group: 'Listings', en: 'No events published yet. Visit every Sunday for Smile Day.', hi: 'अभी कोई कार्यक्रम प्रकाशित नहीं है। स्माइल डे के लिए हर रविवार आएँ।' },
+  projectsEmpty: { group: 'Listings', en: 'No programmes published yet.', hi: 'अभी कोई कार्यक्रम प्रकाशित नहीं है।' },
   impactEmpty: { group: 'Listings', en: 'Impact figures will appear here once they are approved.', hi: 'स्वीकृत प्रभाव आँकड़े स्वीकृति के बाद यहाँ दिखाई देंगे।' },
   activitiesEmpty: { group: 'Listings', en: 'Activities will appear here once they are approved.', hi: 'स्वीकृत गतिविधियाँ स्वीकृति के बाद यहाँ दिखाई देंगी।' },
   reportsEmpty: { group: 'Listings', en: 'Published reports will appear here.', hi: 'प्रकाशित रिपोर्ट यहाँ दिखाई देंगी।' },
@@ -79,7 +79,7 @@ const ENTRIES = {
   optEducation: { group: 'Donations', en: 'Education', hi: 'शिक्षा' },
   optHealth: { group: 'Donations', en: 'Health', hi: 'स्वास्थ्य' },
   btnDonate: { group: 'Donations', en: 'Donate securely', hi: 'सहयोग दें' },
-  donateNote: { group: 'Donations', en: 'Foreign contributions are not accepted.', hi: 'विदेशी योगदान स्वीकार नहीं किए जाते।' },
+  donateNote: { group: 'Donations', en: 'Payments are processed securely by Cashfree; AAS never receives or stores card or UPI PIN details.', hi: 'भुगतान Cashfree द्वारा सुरक्षित रूप से संसाधित होता है; AAS कार्ड या UPI PIN का विवरण नहीं देखता या संग्रह नहीं करता।' },
   donateBusy: { group: 'Donations', en: 'Opening secure payment…', hi: 'सुरक्षित भुगतान खोला जा रहा है…' },
   donateFailed: { group: 'Donations', en: 'Payment could not start. Please try again.', hi: 'भुगतान शुरू नहीं हो सका। कृपया फिर से प्रयास करें।' },
   donateAmountInvalid: { group: 'Donations', en: 'Enter an amount of at least ₹1.', hi: 'कम से कम ₹1 राशि लिखें।' },
@@ -96,13 +96,14 @@ const ENTRIES = {
   campaignFooter: { group: 'Email and unsubscribe', en: 'To stop receiving these emails, open: {url}', hi: 'ये ईमेल प्राप्त करना बंद करने के लिए यहाँ जाएँ: {url}', vars: ['url'] },
 
   // ---- Site chrome: skip link, footer and donate button
-  skip: { group: 'Site chrome', en: 'Skip to content', hi: 'मुख्य सामग्री पर जाएँ' },
+  skip: { group: 'Site chrome', en: 'Skip to content', hi: 'सामग्री पर जाएँ' },
   rights: { group: 'Site chrome', en: 'All rights reserved.', hi: 'सर्वाधिकार सुरक्षित।' },
   registration: { group: 'Site chrome', en: 'Registration', hi: 'पंजीकरण' },
   siteLinks: { group: 'Site chrome', en: 'Site links', hi: 'साइट के लिंक' },
   menuOpen: { group: 'Site chrome', en: 'Menu', hi: 'मेनू' },
-  menuClose: { group: 'Site chrome', en: 'Close menu', hi: 'मेनू बंद करें' },
+  menuClose: { group: 'Site chrome', en: 'Close', hi: 'बंद करें' },
   donate: { group: 'Site chrome', en: 'Support AAS', hi: 'AAS को सहयोग दें' },
+  paymentNote: { group: 'Site chrome', en: 'Payments are processed securely by Cashfree.', hi: 'भुगतान Cashfree द्वारा सुरक्षित रूप से संसाधित किया जाता है।' },
 } satisfies Record<string, Entry>;
 
 export type CopyKey = keyof typeof ENTRIES;

@@ -11,13 +11,14 @@ import { requireStepUp } from '../security/stepup';
 import { listVariants, mediaPublicUrl, mediaSrcSet, registerDefaultVariants, VARIANT_KEYS, VARIANT_SPECS, type VariantKey } from '../media/variants';
 import { isWebp, readWebpDimensions } from '../media/webp';
 
-const MAX_BYTES = 10 * 1024 * 1024;
+const MAX_IMAGE_BYTES = 10 * 1024 * 1024;
+const MAX_VIDEO_BYTES = 30 * 1024 * 1024;
 
 export const mediaRoutes = new Hono<AppEnv>();
 
 /**
- * Upload a photo. The file type is decided by its bytes (magic numbers), not its name.
- * Consent for publishing the photo must be recorded before it can be stored.
+ * Upload a photo or short video. The file type is decided by its bytes (magic numbers), not its name.
+ * Consent for publishing the media must be recorded before it can be stored.
  */
 mediaRoutes.post('/', requireSession, requireCsrf, requirePermission('media.manage'), async (c) => {
   const form = await c.req.formData().catch(() => null);
@@ -28,17 +29,24 @@ mediaRoutes.post('/', requireSession, requireCsrf, requirePermission('media.mana
     return c.json({ error: 'missing_file' }, 400);
   }
   const file = raw as Blob;
-  if (file.size === 0 || file.size > MAX_BYTES) return c.json({ error: 'invalid_size' }, 400);
-
   const altEn = clampText(String(form.get('altEn') ?? ''), 240);
   const altHi = clampText(String(form.get('altHi') ?? ''), 240) || null;
   if (!altEn) return c.json({ error: 'alt_text_required' }, 400);
   if (form.get('consent') !== 'yes') return c.json({ error: 'consent_required' }, 400);
 
   const bytes = new Uint8Array(await file.arrayBuffer());
-  const mime = detectImageMime(bytes);
-  if (!mime) return c.json({ error: 'unsupported_file_type' }, 415);
-  if (!isSafeImageDimensions(readImageDimensions(bytes, mime))) return c.json({ error: 'invalid_image_dimensions' }, 400);
+  const imageMime = detectImageMime(bytes);
+  let mime: string | null = imageMime;
+  if (imageMime) {
+    mime = imageMime;
+    if (file.size === 0 || file.size > MAX_IMAGE_BYTES) return c.json({ error: 'invalid_size' }, 400);
+    if (!isSafeImageDimensions(readImageDimensions(bytes, imageMime))) return c.json({ error: 'invalid_image_dimensions' }, 400);
+  } else {
+    if (bytes.length >= 12 && String.fromCharCode(...bytes.slice(4, 8)) === 'ftyp') mime = 'video/mp4';
+    else if (bytes.length >= 4 && bytes[0] === 0x1a && bytes[1] === 0x45 && bytes[2] === 0xdf && bytes[3] === 0xa3) mime = 'video/webm';
+    if (!mime) return c.json({ error: 'unsupported_file_type' }, 415);
+    if (file.size === 0 || file.size > MAX_VIDEO_BYTES) return c.json({ error: 'invalid_size' }, 400);
+  }
 
   const scan = await scanFile(c.env, bytes, 'image-upload', mime);
   if (scan.status === 'infected') return c.json({ error: 'malware_detected' }, 400);
@@ -63,11 +71,13 @@ mediaRoutes.post('/', requireSession, requireCsrf, requirePermission('media.mana
     await c.env.MEDIA.delete(storageKey).catch(() => undefined);
     throw err;
   }
-  const dims = readImageDimensions(bytes, mime);
-  try {
-    await registerDefaultVariants(c.env.DB, id, dims?.width ?? null);
-  } catch {
-    // Variant registration is best-effort; original is already stored.
+  if (imageMime) {
+    const dims = readImageDimensions(bytes, imageMime);
+    try {
+      await registerDefaultVariants(c.env.DB, id, dims?.width ?? null);
+    } catch {
+      // Variant registration is best-effort; original is already stored.
+    }
   }
   await logAudit(c.env.DB, { actorId: c.get('user').id, action: 'media.upload', entity: 'media', entityId: id });
   return c.json({

@@ -137,13 +137,17 @@ export function MediaScreen() {
       form.set('consent', values.consent ? 'yes' : 'no');
       const created = await api.upload<{ id: string }>('/api/media', form);
       resetUpload({ file: null, altEn: '', altHi: '', consent: false });
-      const sizes = await createSizes(created.id, picked);
-      setNotice(`Photo uploaded. ${describeSizes(sizes)}`);
+      if (picked.type.startsWith('image/')) {
+        const sizes = await createSizes(created.id, picked);
+        setNotice(`Media uploaded. ${describeSizes(sizes)}`);
+      } else {
+        setNotice('Short video uploaded and ready to use in a media slider.');
+      }
       await load();
     } catch (err) {
       const code = err instanceof ApiError ? err.code : '';
       const message: Record<string, string> = {
-        unsupported_file_type: 'Only JPEG, PNG or WebP photos can be uploaded.',
+        unsupported_file_type: 'Only JPEG, PNG, WebP photos or MP4/WebM videos can be uploaded.',
         malware_detected: 'The photo was flagged by the malware scanner and was not stored.',
         scanner_unavailable: 'The photo could not be scanned. It was not stored; ask an administrator to check the scanner.',
         consent_required: 'Record consent before uploading.',
@@ -165,9 +169,9 @@ export function MediaScreen() {
       {notice && <p role="status" className="muted">{notice}</p>}
 
       <form className="card form" onSubmit={upload} noValidate>
-        <h3>Upload a photo</h3>
-        <label>Photo (JPEG, PNG or WebP, up to 10 MB)
-          <input type="file" accept="image/jpeg,image/png,image/webp" {...registerUpload('file', { validate: (v) => (v && v.length > 0) || 'Choose a photo to upload.' })} />
+        <h3>Upload photo or short video</h3>
+        <label>Media (JPEG, PNG, WebP up to 10 MB; MP4 or WebM up to 30 MB)
+          <input type="file" accept="image/jpeg,image/png,image/webp,video/mp4,video/webm" {...registerUpload('file', { validate: (v) => (v && v.length > 0) || 'Choose media to upload.' })} />
           {uploadErrors.file && <span className="field-error" role="alert">{uploadErrors.file.message}</span>}
         </label>
         <label>Description (English)
@@ -191,7 +195,7 @@ export function MediaScreen() {
       <div className="media-grid">
         {rows.filter((m) => `${m.id} ${m.alt_text_en} ${m.alt_text_hi ?? ''}`.toLowerCase().includes(search.toLowerCase())).map((m) => (
           <figure key={m.id} className="card">
-            {m.consent_revoked_at ? <div className="media-revoked" role="img" aria-label="Image unavailable because publishing consent was withdrawn">Consent withdrawn</div> : <img src={`/media/${m.id}`} alt={m.alt_text_en} loading="lazy" width={200} />}
+            {m.consent_revoked_at ? <div className="media-revoked" role="img" aria-label="Media unavailable because publishing consent was withdrawn">Consent withdrawn</div> : m.mime.startsWith('video/') ? <video src={`/media/${m.id}`} muted playsInline preload="metadata" width={200} /> : <img src={`/media/${m.id}`} alt={m.alt_text_en} loading="lazy" width={200} />}
             {m.consent_revoked_at ? <p className="error">Publishing consent withdrawn</p> : null}
             <figcaption className="muted">{m.alt_text_en}{m.alt_text_hi ? ` · ${m.alt_text_hi}` : ''}</figcaption>
             <p className="muted">Used in {m.usage_count} recorded location(s).</p>
