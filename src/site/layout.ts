@@ -73,6 +73,12 @@ export async function layout(o: LayoutOptions): Promise<string> {
     .map((s) => `<a href="${escapeHtml(s.href)}" rel="noopener">${escapeHtml(s.label)}</a>`)
     .join(' · ');
   const tagline = L(site.identity.tagline);
+  const registration = o.env.ORG_REG_NUMBER?.trim();
+  const showRegistration = registration &&
+    !['', 'REGISTRATION-NUMBER', 'TEST-REG-001'].includes(registration);
+  const organisationLine = showRegistration
+    ? `${name} · ${str('registration')}: ${registration}`
+    : name;
 
   return `<!doctype html>
 <html lang="${o.lang}">
@@ -122,7 +128,7 @@ export async function layout(o: LayoutOptions): Promise<string> {
   </main>
   <footer class="site-footer">
     <div class="wrap footer-grid">
-      <p>${escapeHtml(name)} · ${escapeHtml(str('registration'))}: ${escapeHtml(o.env.ORG_REG_NUMBER)}</p>
+      <p>${escapeHtml(organisationLine)}</p>
       ${tagline ? `<p class="muted">${escapeHtml(tagline)}</p>` : ''}
       ${columns ? `<nav class="footer-links" aria-label="${escapeHtml(str('siteLinks'))}">
         ${columns}
