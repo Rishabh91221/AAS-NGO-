@@ -33,7 +33,6 @@ export async function layout(o: LayoutOptions): Promise<string> {
   const site = o.site ?? (await loadPublishedConfig(o.env));
   const L = (b: { en: string; hi: string }) => pick(b, o.lang);
   const str = (k: keyof SiteConfig['strings']) => L(site.strings[k]);
-  // Visitors see the phrase in their language; the copy comes from the published settings.
   const home = `/s/${o.lang}`;
   const canonical = o.canonicalUrl ?? `${o.env.PUBLIC_BASE_URL.replace(/\/$/, '')}/s/${o.lang}${o.path}`;
   const name = L(site.identity.name) || o.env.ORG_NAME;
@@ -42,8 +41,6 @@ export async function layout(o: LayoutOptions): Promise<string> {
     ? `<img class="logo-mark" src="/media/${escapeHtml(site.identity.logoMediaId)}" alt="" width="36" height="36">`
     : '';
 
-  // A link to a CMS page with no published version would lead to a 404, so it is left out
-  // until the page is published. Links to code routes (events, join, donate) are always shown.
   const unpublished = await unpublishedSlugs(o.env, o.lang);
   const live = (href: string) => {
     const slug = /^\/([a-z0-9-]+)$/.exec(href)?.[1];
@@ -153,15 +150,12 @@ export async function layout(o: LayoutOptions): Promise<string> {
   </dialog>
   <script src="/site-menu.js" defer></script>
   <script src="/site-ui.js" defer></script>
+  <script src="https://challenges.cloudflare.com/turnstile/v0/api.js" async defer></script>
   ${o.extraScripts ?? ''}
 </body>
 </html>`;
 }
 
-/**
- * Slugs of CMS pages in this language that exist but have no published version.
- * If the lookup fails, nothing is hidden: the links stay, which is the safer failure.
- */
 async function unpublishedSlugs(env: Env, lang: Lang): Promise<Set<string>> {
   try {
     const rs = await env.DB.prepare('SELECT slug, published_at FROM pages WHERE lang = ? AND archived_at IS NULL')
@@ -173,10 +167,6 @@ async function unpublishedSlugs(env: Env, lang: Lang): Promise<Set<string>> {
   }
 }
 
-/**
- * Schema.org data for search engines. Serialised as JSON; "<" is escaped so no value can
- * close the script element. Browsers do not run this block, so it needs no CSP allowance.
- */
 export function jsonLd(data: Record<string, unknown>): string {
   return `<script type="application/ld+json">${JSON.stringify(data).replace(/</g, '\\u003c')}</script>`;
 }
