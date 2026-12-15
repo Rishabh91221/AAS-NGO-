@@ -87,6 +87,22 @@ img, svg { max-width: 100%; height: auto; }
 .lang { font-size: var(--text-sm); font-weight: 500; color: var(--color-muted); text-decoration: none; padding: 0 var(--space-2); min-width: 44px; min-height: 44px; display: inline-flex; align-items: center; justify-content: center; }
 .lang:hover { color: var(--color-text); }
 
+/* Theme toggle */
+.theme-toggle {
+  min-height: 44px;
+  padding: 0 var(--space-2);
+  font: inherit;
+  font-size: var(--text-sm);
+  font-weight: 500;
+  color: var(--color-muted);
+  background: transparent;
+  border: 1px solid var(--border-default);
+  border-radius: var(--radius-sm);
+  cursor: pointer;
+}
+.theme-toggle:hover { color: var(--color-text); border-color: var(--color-brand); }
+.theme-toggle[aria-pressed="true"] { color: var(--color-text); border-color: var(--color-brand); }
+
 /* Buttons: see components.css */
 .bar-actions .btn { min-height: 44px; padding-inline: var(--space-3); }
 .actions { display: flex; flex-wrap: wrap; gap: var(--space-2); align-items: center; margin-top: var(--space-3); }
@@ -303,31 +319,26 @@ img, svg { max-width: 100%; height: auto; }
    Shared states (spec sections 1, 4 and 5), public side
    ========================================================= */
 
-/* Depth without heavy shadows: a hairline edge, plus luminance in dark mode. */
 .card, .stat, .cta-block, #donate, .form input:not([type="checkbox"]):not([type="radio"]), .form select, .form textarea {
   box-shadow: var(--inner-glow);
 }
 .site-header, .site-footer { border-color: var(--border-subtle); }
 .feed-list .item, .table th, .table td { border-bottom-color: var(--border-subtle); }
 
-/* Monospace for figures and references */
 .mono, .table td.num, .stat-value { font-family: var(--font-mono); font-variant-numeric: tabular-nums; }
 .stat-value { font-family: var(--font-display); }
 
-/* Keyboard hints */
 kbd {
   font-family: var(--font-mono); font-size: 0.78rem; line-height: 1;
   padding: 0.2rem 0.4rem; border-radius: 5px;
   background: var(--kbd-bg); color: var(--text-secondary); border: 1px solid var(--border-subtle);
 }
 
-/* Empty and fallback states for listings */
 .state { display: grid; justify-items: start; gap: 0.5rem; padding: 1.5rem; border: 1px dashed var(--border-strong); border-radius: var(--radius); }
 .state h3 { margin: 0; }
 .state p { margin: 0; color: var(--text-muted); max-width: 52ch; }
 .state a { font-weight: 600; }
 
-/* Loading placeholder that matches a text block */
 @keyframes shimmer { from { background-position: -200% 0; } to { background-position: 200% 0; } }
 .skeleton {
   display: block; border-radius: 6px; min-height: 1em;
@@ -338,7 +349,6 @@ kbd {
 .skeleton.line.wide { width: 60%; }
 @media (prefers-reduced-motion: reduce) { .skeleton { animation: none; } }
 
-/* ---------- Mobile menu: a full-width panel, with the language switch inside it ---------- */
 .menu-toggle { display: none; }
 .lang-item { display: none; }
 @media (max-width: 720px) {
@@ -376,7 +386,6 @@ kbd {
   .logo span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 }
 
-/* Figures: definition lists with no browser indent */
 .stats dt { margin: 0; }
 .stats dd { margin: 0; }
 
@@ -436,7 +445,6 @@ kbd {
 .page-hero .lead { margin: var(--space-3) 0 0; max-width: 60ch; color: color-mix(in srgb, var(--primitive-ivory) 86%, transparent); }
 .page-hero + .article { padding-top: var(--space-5); }
 
-/* Gallery */
 .gallery-grid { display: grid; gap: var(--space-2); grid-template-columns: repeat(auto-fill, minmax(min(100%, 220px), 1fr)); margin-top: var(--space-4); }
 .gallery-item { display: block; aspect-ratio: 4 / 3; overflow: hidden; border-radius: var(--radius-sm); background: var(--skeleton-base); }
 .gallery-item img { display: block; width: 100%; height: 100%; object-fit: cover; transition: transform 600ms var(--ease); }
@@ -445,7 +453,6 @@ kbd {
 .gallery-empty { margin-top: var(--space-4); }
 @media (prefers-reduced-motion: reduce) { .gallery-item img { transition: none; } .gallery-item:hover img { transform: none; } }
 
-/* Transparency: reports and governance records */
 .trust-group { margin-top: var(--space-5); }
 .trust-group h2 { margin-bottom: var(--space-3); }
 .doc-list { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--space-2); }
@@ -454,7 +461,6 @@ kbd {
 .doc-list p { margin: 0; }
 .doc-meta { font-size: var(--text-sm); color: var(--text-muted); font-variant-numeric: tabular-nums; }
 
-/* ---------- Hero imagery (consented media only) ---------- */
 .page-hero { position: relative; isolation: isolate; overflow: hidden; }
 .page-hero--image { min-height: clamp(18rem, 14rem + 16vw, 30rem); display: flex; align-items: flex-end; }
 .page-hero__image { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; z-index: -2; }
@@ -465,10 +471,8 @@ kbd {
 .page-hero__inner { position: relative; }
 .page-hero--image .page-hero__inner { padding-bottom: var(--space-2); }
 
-/* ---------- Programmes ---------- */
 .programme-reach { font-size: var(--text-lg); margin: 0; }
 
-/* ---------- Forms: Get involved, Support, Contact ---------- */
 .form { display: grid; gap: var(--space-3); max-width: 42rem; }
 .form h2 { margin: var(--space-4) 0 0; font-size: 1.25rem; }
 .form label { display: grid; gap: 0.35rem; font-size: var(--text-sm); font-weight: 600; color: var(--color-text); }
@@ -487,7 +491,6 @@ kbd {
 .form button[type="submit"] { justify-self: start; }
 .form input:invalid:not(:placeholder-shown):not(:focus) { border-color: var(--status-danger); }
 
-/* ---------- Stories and people ---------- */
 .profile-grid { display: grid; gap: var(--space-4); grid-template-columns: repeat(auto-fill, minmax(min(100%, 240px), 1fr)); }
 .profile { display: grid; gap: var(--space-3); align-content: start; padding: var(--space-3); border: 1px solid var(--border-default); border-radius: var(--radius); background: var(--color-surface); }
 .profile img, .profile__initials { width: 100%; aspect-ratio: 4 / 5; object-fit: cover; border-radius: var(--radius-sm); }
@@ -495,7 +498,6 @@ kbd {
 .profile h3 { margin: 0; font-size: 1.15rem; }
 .profile p { margin: 0.25rem 0 0; }
 
-/* ---------- Activities: event timeline ---------- */
 .event-row { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: var(--space-4); padding-block: var(--space-4); border-top: 1px solid var(--border-subtle); }
 .event-row:first-of-type { border-top: 0; }
 .event-row__date { display: grid; justify-items: center; align-content: start; width: 4.25rem; padding: 0.5rem 0; border-radius: var(--radius-sm); background: var(--bg-sage-soft); color: var(--color-brand); }
@@ -504,14 +506,12 @@ kbd {
 .event-row__body h2 { margin: 0.25rem 0 0.35rem; font-size: 1.25rem; }
 .event-row__body p { margin: 0; }
 
-/* ---------- Programmes: call to action ---------- */
 .programme-cta { display: grid; gap: var(--space-4); align-items: center; margin-top: var(--space-5); padding-block: var(--space-5); border-top: 1px solid var(--border-subtle); }
 .programme-cta h2 { margin: 0 0 var(--space-1); }
 .programme-cta p { margin: 0; color: var(--text-secondary); max-width: 52ch; }
 .programme-cta .actions { display: flex; flex-wrap: wrap; gap: var(--space-2); }
 @media (min-width: 768px) { .programme-cta { grid-template-columns: minmax(0, 1fr) auto; } }
 
-/* ---------- CMS pages: editorial layout (About, and other articles) ---------- */
 .article--editorial > p:first-of-type {
   font-family: var(--font-display); font-size: clamp(1.2rem, 1.05rem + 0.6vw, 1.55rem);
   line-height: 1.5; color: var(--color-text); max-width: 46ch;
@@ -527,5 +527,4 @@ kbd {
 .article--editorial figcaption { margin-top: var(--space-2); font-size: var(--text-sm); color: var(--text-muted); }
 .article--editorial img { border-radius: var(--radius); }
 
-/* Checkboxes and radio buttons are full 44 px targets, as the component specification requires */
 input[type="checkbox"], input[type="radio"] { width: 44px; height: 44px; margin: 0; accent-color: var(--color-brand); flex: 0 0 auto; }
