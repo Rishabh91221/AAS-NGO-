@@ -470,3 +470,48 @@
     apply(next);
   });
 })();
+
+// ---------- Visitor colour palettes ----------
+(function () {
+  'use strict';
+  var KEY = 'aas-palette';
+  var root = document.documentElement;
+  var dialog = document.getElementById('site-palette');
+  var choices = Array.prototype.slice.call(document.querySelectorAll('[data-palette-choice]'));
+  var paletteIds = (root.getAttribute('data-palette-ids') || '').split(',').filter(Boolean);
+
+  function isPalette(value) {
+    return paletteIds.indexOf(value) !== -1;
+  }
+
+  function update(palette) {
+    root.setAttribute('data-palette', palette);
+    choices.forEach(function (button) {
+      button.setAttribute('aria-pressed', button.getAttribute('data-palette-choice') === palette ? 'true' : 'false');
+    });
+  }
+
+  var palette = root.getAttribute('data-palette') || root.getAttribute('data-default-palette') || paletteIds[0] || '';
+  try {
+    var saved = localStorage.getItem(KEY);
+    if (isPalette(saved)) palette = saved;
+  } catch (error) {
+  }
+  if (isPalette(palette)) update(palette);
+
+  document.addEventListener('click', function (e) {
+    var target = e.target;
+    if (!target || !target.closest) return;
+    if (target.closest('[data-palette-open]')) {
+      if (dialog && !dialog.open && typeof dialog.showModal === 'function') dialog.showModal();
+      return;
+    }
+    var choice = target.closest('[data-palette-choice]');
+    if (!choice) return;
+    var next = choice.getAttribute('data-palette-choice');
+    if (!isPalette(next)) return;
+    update(next);
+    try { localStorage.setItem(KEY, next); } catch (error) {}
+    if (dialog && dialog.open) dialog.close();
+  });
+})();

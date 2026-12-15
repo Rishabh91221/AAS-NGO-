@@ -71,7 +71,7 @@ describe('site layout', () => {
       path: '/events',
       body: '<p>ok</p>',
     });
-    expect(html).toContain('<html lang="hi">');
+    expect(html).toContain('<html lang="hi"');
     expect(html).not.toContain('<img src=x');
     expect(html).toContain('&lt;img src=x');
   });

@@ -33,7 +33,8 @@ interface SiteState {
 }
 interface MediaRow { id: string; alt_text_en: string }
 
-const LIMITS = { nav: 12, columns: 6, linksPerColumn: 10, bottomLinks: 6, socials: 8, themes: 8, radius: 28 };
+const LIMITS = { nav: 12, columns: 6, linksPerColumn: 10, bottomLinks: 6, socials: 8, themes: 11, radius: 28 };
+const BUILT_IN_THEME_IDS = new Set(['aas-evergreen', 'sunlit-classroom', 'quiet-teal']);
 const FONTS: [string, string][] = [
   ['inter', 'Inter (modern sans)'],
   ['manrope', 'Manrope (brand sans)'],
@@ -99,7 +100,7 @@ export function SiteSettings() {
     const s = await api.get<SiteState>('/api/site');
     setState(s);
     setDraft(s.draft);
-    if (!themeId && s.draft.themes.active) setThemeId(s.draft.themes.active);
+    if (!themeId) setThemeId(s.draft.themes.active ?? Object.keys(s.draft.themes.list)[0] ?? null);
     try {
       setMedia((await api.get<{ media: MediaRow[] }>('/api/media')).media);
     } catch {
@@ -442,14 +443,15 @@ function ThemeEditor({
     <div className="card">
       <div className="actions">
         <label>
-          Active theme (shown to visitors)
+          Default palette for visitors
           <select value={draft.themes.active ?? ''} onChange={(e) => onChange((d) => ({ ...d, themes: { ...d.themes, active: e.target.value || null } }))}>
-            <option value="">Default design</option>
+            <option value="">AAS Evergreen (default)</option>
             {ids.map((id) => <option key={id} value={id}>{draft.themes.list[id]!.name}</option>)}
           </select>
         </label>
         {ids.length < LIMITS.themes && <button type="button" onClick={addTheme}>New theme</button>}
       </div>
+      <p className="muted">The three built-in palettes are always available to visitors and can be edited here. You can add up to eight custom themes.</p>
       {ids.length > 0 && (
         <label>
           Edit theme
@@ -480,7 +482,7 @@ function ThemeEditor({
           </div>
           <PaletteEditor title="Light mode" palette={current.light} onChange={(p) => update((t) => ({ ...t, light: p }))} />
           <PaletteEditor title="Dark mode" palette={current.dark} onChange={(p) => update((t) => ({ ...t, dark: p }))} />
-          <div className="actions">
+          {!BUILT_IN_THEME_IDS.has(themeId) && <div className="actions">
             <button type="button" className="ghost" onClick={() => {
               onChange((d) => {
                 const list = { ...d.themes.list };
@@ -489,7 +491,7 @@ function ThemeEditor({
               });
               setThemeId(null);
             }}>Delete this theme</button>
-          </div>
+          </div>}
           <p className="muted">Each pair of colours is checked against accessibility contrast. The server refuses to save a theme that fails.</p>
         </>
       )}

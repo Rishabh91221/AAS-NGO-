@@ -53,6 +53,15 @@ describe('default configuration', () => {
     expect(hrefs).toEqual(expect.arrayContaining(['/our-story', '/gallery', '/people', '/support']));
     expect(result.config.footer.columns).toHaveLength(6);
     expect(result.config.themes.active).toBe(null);
+    expect(Object.keys(result.config.themes.list)).toEqual(['aas-evergreen', 'sunlit-classroom', 'quiet-teal']);
+  });
+
+  it('restores built-in themes when reading an older saved config', () => {
+    const config = defaultSiteConfig(env);
+    config.themes = { active: null, list: {} };
+    const result = validateSiteConfig(config);
+    expect(result.ok).toBe(true);
+    if (result.ok) expect(Object.keys(result.config.themes.list)).toEqual(['aas-evergreen', 'sunlit-classroom', 'quiet-teal']);
   });
 });
 
@@ -169,8 +178,19 @@ describe('links', () => {
 });
 
 describe('theme CSS', () => {
-  it('emits nothing when no theme is active, so the design tokens apply', () => {
-    expect(themeCss(defaultSiteConfig(env) as SiteConfig)).toBe('');
+  it('emits all visitor-selectable themes even when no theme is active', () => {
+    const css = themeCss(defaultSiteConfig(env) as SiteConfig);
+    expect(css).toContain(':root[data-palette="aas-evergreen"]');
+    expect(css).toContain(':root[data-palette="sunlit-classroom"]');
+    expect(css).toContain(':root[data-palette="quiet-teal"]');
+  });
+
+  it('uses the editor-approved values when a built-in theme is edited', () => {
+    const cfg = defaultSiteConfig(env);
+    cfg.themes.list['sunlit-classroom']!.light.brand = '#7a360d';
+    const result = validateSiteConfig(cfg);
+    expect(result.ok).toBe(true);
+    if (result.ok) expect(themeCss(result.config)).toContain('--color-brand:#7a360d');
   });
 
   it('writes validated colours, approved fonts and the radius', () => {
@@ -226,6 +246,25 @@ describe('public layout reads the published configuration', () => {
     const html = await layout({ env: published(cfg), lang: 'hi', title: 'मुख्य', path: '/', body: '' });
     expect(html).toContain('href="/theme.css"');
     expect(themeCss(cfg)).toContain('--color-brand:#123b32');
-    expect(html).toContain('<html lang="hi">');
+    expect(html).toContain('<html lang="hi"');
+  });
+
+  it('provides three accessible palette choices beside the light/dark toggle', async () => {
+    const html = await layout({ env: published(defaultSiteConfig(env)), lang: 'en', title: 'Home', path: '/', body: '' });
+    expect(html).toMatch(/data-theme-toggle[\s\S]{0,250}data-palette-open/);
+    expect(html.match(/data-palette-choice="/g)).toHaveLength(3);
+    expect(html).toContain('data-palette-choice="aas-evergreen"');
+    expect(html).toContain('data-palette-choice="sunlit-classroom"');
+    expect(html).toContain('data-palette-choice="quiet-teal"');
+    expect(html).toContain('aria-labelledby="site-palette-title"');
+  });
+
+  it('also exposes editor-created themes in the visitor palette chooser', async () => {
+    const config = defaultSiteConfig(env);
+    config.themes.list['community-sage'] = { ...config.themes.list['quiet-teal']!, name: 'Community Sage' };
+    const html = await layout({ env: published(config), lang: 'en', title: 'Home', path: '/', body: '' });
+    expect(html).toContain('data-palette-choice="community-sage"');
+    expect(html).toContain('<strong>Community Sage</strong>');
+    expect(html).toContain('data-palette-ids="aas-evergreen,sunlit-classroom,quiet-teal,community-sage"');
   });
 });

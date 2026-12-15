@@ -215,7 +215,7 @@ describe('older published configurations', () => {
 });
 
 describe('web fonts', () => {
-  it('loads the Google Fonts the active theme uses, with Devanagari fallbacks', () => {
+  it('loads the Google Fonts used by selectable themes, with Devanagari fallbacks', () => {
     const cfg = defaultSiteConfig(env as never);
     cfg.themes = {
       active: 'main',
@@ -230,8 +230,11 @@ describe('web fonts', () => {
     expect(links).toContain('display=swap');
   });
 
-  it('makes no font request when no theme is active', () => {
-    expect(fontLinks(defaultSiteConfig(env as never))).toBe('');
+  it('loads fonts for the selectable built-in themes before visitors choose one', () => {
+    const links = fontLinks(defaultSiteConfig(env as never));
+    expect(links).toContain('family=Manrope:wght@400;600;700');
+    expect(links).toContain('family=Playfair+Display:wght@400;600;700');
+    expect(links).toContain('family=Inter:wght@400;600;700');
   });
 
   it('a system-only theme needs no font request', () => {
@@ -243,7 +246,7 @@ describe('web fonts', () => {
     expect(fontLinks(cfg)).toBe('');
   });
 
-  it('public pages include the font stylesheet only for a theme that uses fonts', async () => {
+  it('public pages include fonts for every selectable theme', async () => {
     await publish((cfg) => {
       cfg.themes = {
         active: 'main',
@@ -251,7 +254,7 @@ describe('web fonts', () => {
       };
     });
     const html = await (await req('/s/hi/events')).text();
-    expect(html).toContain('fonts.googleapis.com/css2?family=Noto+Sans+Devanagari');
+    expect(html).toContain('family=Noto+Sans+Devanagari:wght@400;600;700');
     expect(html).toContain('fonts.gstatic.com');
   });
 });

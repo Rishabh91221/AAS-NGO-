@@ -26,6 +26,12 @@ export interface LayoutOptions {
 
 export async function layout(o: LayoutOptions): Promise<string> {
   const site = o.site ?? (await loadPublishedConfig(o.env));
+  const paletteIds = Object.keys(site.themes.list);
+  const defaultPalette = site.themes.active && site.themes.list[site.themes.active]
+    ? site.themes.active
+    : site.themes.list['aas-evergreen']
+      ? 'aas-evergreen'
+      : paletteIds[0] ?? '';
   const L = (b: { en: string; hi: string }) => pick(b, o.lang);
   const str = (k: keyof SiteConfig['strings']) => L(site.strings[k]);
   const home = `/s/${o.lang}`;
@@ -79,9 +85,16 @@ export async function layout(o: LayoutOptions): Promise<string> {
   const organisationLine = showRegistration
     ? `${name} · ${str('registration')}: ${registration}`
     : name;
+  const paletteOptions = Object.entries(site.themes.list)
+    .map(([id, theme]) => `
+      <button type="button" class="palette-option" data-palette-choice="${escapeHtml(id)}" aria-pressed="${id === defaultPalette ? 'true' : 'false'}">
+        <span class="palette-swatch" aria-hidden="true"></span>
+        <span><strong>${escapeHtml(theme.name)}</strong><small>${o.lang === 'hi' ? 'रंग पैलेट' : 'Colour palette'}</small></span>
+      </button>`)
+    .join('');
 
   return `<!doctype html>
-<html lang="${o.lang}">
+<html lang="${o.lang}" data-default-palette="${escapeHtml(defaultPalette)}" data-palette-ids="${escapeHtml(paletteIds.join(','))}">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -116,6 +129,7 @@ export async function layout(o: LayoutOptions): Promise<string> {
       </ul></nav>
       <div class="bar-actions">
         <button type="button" class="theme-toggle" data-theme-toggle aria-label="${o.lang === 'hi' ? 'थीम बदलें' : 'Toggle dark mode'}" aria-pressed="false" title="${o.lang === 'hi' ? 'थीम बदलें' : 'Toggle dark mode'}">☾</button>
+        <button type="button" class="palette-toggle" data-palette-open aria-haspopup="dialog" aria-controls="site-palette" aria-label="${o.lang === 'hi' ? 'रंग पैलेट चुनें' : 'Choose colour palette'}" title="${o.lang === 'hi' ? 'रंग पैलेट चुनें' : 'Choose colour palette'}"><span class="palette-mark" aria-hidden="true"></span></button>
         <button type="button" class="btn btn--ghost btn--sm search-toggle" data-dialog-open="site-search" aria-haspopup="dialog">${o.lang === 'hi' ? 'खोजें' : 'Search'}</button>
         <a class="btn btn-primary" href="${escapeHtml(resolveHref(site.header.donate.href, o.lang))}">${escapeHtml(L(site.header.donate.label))}</a>
         <button type="button" class="menu-toggle" aria-expanded="false" aria-controls="site-nav"
@@ -148,6 +162,18 @@ export async function layout(o: LayoutOptions): Promise<string> {
       <input id="site-search-input" class="input" type="search" role="combobox" aria-expanded="true" aria-controls="site-search-results" aria-autocomplete="list" autocomplete="off">
       <p id="site-search-status" class="field__hint" role="status"></p>
       <ul id="site-search-results" class="search-results" role="listbox" aria-label="${o.lang === 'hi' ? 'परिणाम' : 'Results'}"></ul>
+    </div>
+  </dialog>
+  <dialog id="site-palette" class="palette-dialog" data-dismissable aria-labelledby="site-palette-title">
+    <div class="palette-dialog__head">
+      <div>
+        <h2 id="site-palette-title">${o.lang === 'hi' ? 'अपना रंग रूप चुनें' : 'Choose your colour palette'}</h2>
+        <p class="muted">${o.lang === 'hi' ? 'यह चुनाव केवल इस डिवाइस पर सहेजा जाएगा।' : 'Your choice is saved on this device.'}</p>
+      </div>
+      <button type="button" class="btn btn--ghost btn--sm" data-dialog-close>${o.lang === 'hi' ? 'बंद करें' : 'Close'}</button>
+    </div>
+    <div class="palette-options" role="group" aria-label="${o.lang === 'hi' ? 'रंग पैलेट' : 'Colour palettes'}">
+      ${paletteOptions}
     </div>
   </dialog>
   <script src="/site-menu.js" defer></script>

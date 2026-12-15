@@ -129,7 +129,7 @@ export const LIMITS = {
   linksPerColumn: 10,
   bottomLinks: 6,
   socials: 8,
-  themes: 8,
+  themes: 11,
   radius: 28,
 } as const;
 
@@ -226,7 +226,7 @@ export function defaultSiteConfig(env: Pick<Env, 'ORG_NAME'>): SiteConfig {
         { label: 'Instagram @AAS_INDIA', href: 'https://instagram.com/AAS_INDIA' },
       ],
     },
-    themes: { active: null, list: {} },
+    themes: { active: null, list: structuredClone(BUILT_IN_THEMES) },
     pages: structuredClone(DEFAULT_PAGES),
     strings: structuredClone(COPY_DEFAULTS),
   };
@@ -240,6 +240,33 @@ export const STARTING_PALETTE_LIGHT: Palette = {
 export const STARTING_PALETTE_DARK: Palette = {
   bg: '#0f1613', surface: '#17211d', text: '#f6f3ea', muted: '#a9bbae',
   brand: '#8ba58c', brandInk: '#0f1613', border: '#2a3832', focus: '#a8d0b4',
+};
+
+export const BUILT_IN_THEMES: Record<string, Theme> = {
+  'aas-evergreen': {
+    name: 'AAS Evergreen',
+    light: { ...STARTING_PALETTE_LIGHT },
+    dark: { ...STARTING_PALETTE_DARK },
+    fontSans: 'manrope',
+    fontDisplay: 'playfair',
+    radius: 14,
+  },
+  'sunlit-classroom': {
+    name: 'Sunlit Classroom',
+    light: { bg: '#faf8f5', surface: '#f2ede4', text: '#132238', muted: '#3d5a58', brand: '#8c4210', brandInk: '#ffffff', border: '#ded6c7', focus: '#245a48' },
+    dark: { bg: '#171918', surface: '#242320', text: '#f7f1e8', muted: '#beb8ac', brand: '#f0b35a', brandInk: '#132238', border: '#3d3a34', focus: '#f0b35a' },
+    fontSans: 'manrope',
+    fontDisplay: 'fraunces',
+    radius: 14,
+  },
+  'quiet-teal': {
+    name: 'Quiet Teal',
+    light: { bg: '#f8faf9', surface: '#ebf0ee', text: '#0f2f33', muted: '#3b6368', brand: '#0f5555', brandInk: '#ffffff', border: '#d2deda', focus: '#2e8b75' },
+    dark: { bg: '#101918', surface: '#192523', text: '#f0f6f3', muted: '#b2c7c2', brand: '#79c9b6', brandInk: '#10211e', border: '#30423d', focus: '#79c9b6' },
+    fontSans: 'inter',
+    fontDisplay: 'fraunces',
+    radius: 14,
+  },
 };
 
 // ---------------------------------------------------------------- validation
@@ -323,7 +350,7 @@ export function validateSiteConfig(input: unknown): ValidationResult {
   // Themes
   const themesIn = isObj(input.themes) ? input.themes : {};
   const themeList: Record<string, Theme> = {};
-  const rawList = isObj(themesIn.list) ? themesIn.list : {};
+  const rawList = { ...BUILT_IN_THEMES, ...(isObj(themesIn.list) ? themesIn.list : {}) };
   const themeIds = Object.keys(rawList);
   if (themeIds.length > LIMITS.themes) errors.push(`At most ${LIMITS.themes} themes can be saved.`);
   for (const id of themeIds.slice(0, LIMITS.themes)) {
@@ -472,32 +499,31 @@ function activeTheme(config: SiteConfig): Theme | undefined {
   return id ? config.themes.list[id] : undefined;
 }
 
-/** CSS for the active theme. Only validated hex values and fixed font stacks are written. */
+/** CSS for the visitor's selected theme. Only validated values and fixed font stacks are written. */
 export function themeCss(config: SiteConfig): string {
-  const th = activeTheme(config);
-  if (!th) return '';
   const vars = (p: Palette) =>
     `--color-bg:${p.bg};--color-surface:${p.surface};--color-text:${p.text};--color-muted:${p.muted};` +
     `--color-brand:${p.brand};--color-brand-ink:${p.brandInk};--color-border:${p.border};--color-focus:${p.focus};`;
-  const shape =
+  const shape = (th: Theme) =>
     `--font-sans:${FONT_STACKS[th.fontSans]};--font-display:${FONT_STACKS[th.fontDisplay]};` +
     `--radius:${th.radius}px;--radius-sm:${Math.max(2, th.radius - 6)}px;`;
-  return (
-    `<style>:root{${shape}${vars(th.light)}}` +
-    `@media (prefers-color-scheme: dark){:root:not([data-theme="light"]){${vars(th.dark)}}}` +
-    `:root[data-theme="dark"]{${vars(th.dark)}}</style>`
-  );
+  const active = activeTheme(config);
+  const activeStyles = active ? `:root{${shape(active)}${vars(active.light)}}` : '';
+  const paletteStyles = Object.entries(config.themes.list).map(([id, th]) =>
+    `:root[data-palette="${id}"]:not([data-theme="dark"]){${shape(th)}${vars(th.light)}}` +
+    `@media (prefers-color-scheme: dark){:root[data-palette="${id}"]:not([data-theme="light"]){${vars(th.dark)}}}` +
+    `:root[data-palette="${id}"][data-theme="dark"]{${vars(th.dark)}}` +
+    `#site-palette [data-palette-choice="${id}"] .palette-swatch{background:linear-gradient(135deg,${th.light.brand} 0 50%,${th.light.bg} 50%)}`
+  ).join('');
+  return activeStyles || paletteStyles ? `<style>${activeStyles}${paletteStyles}</style>` : '';
 }
 
 /**
- * Google Fonts stylesheet for the fonts the active theme uses, Devanagari fallbacks included.
+ * Google Fonts stylesheet for the selectable themes, Devanagari fallbacks included.
  * The family names come from a fixed table, so nothing from the stored document reaches the URL.
- * Without an active theme the default design uses system fonts, and no request is made.
  */
 export function fontLinks(config: SiteConfig): string {
-  const th = activeTheme(config);
-  if (!th) return '';
-  const families = [...new Set([...FONT_FAMILIES[th.fontSans], ...FONT_FAMILIES[th.fontDisplay]])];
+  const families = [...new Set(Object.values(config.themes.list).flatMap((th) => [...FONT_FAMILIES[th.fontSans], ...FONT_FAMILIES[th.fontDisplay]]))];
   if (families.length === 0) return '';
   // Written as HTML: the separators are &amp; inside the attribute.
   const query = families.map((f) => `family=${f.replace(/ /g, '+')}:wght@400;600;700`).join('&amp;');
