@@ -329,3 +329,41 @@
     }).catch(() => {});
   } catch { /* Analytics must never interfere with page rendering. */ }
 })();
+
+// ---------- Theme toggle: dark / light / system ----------
+(function () {
+  'use strict';
+  var KEY = 'aas-theme';
+  var root = document.documentElement;
+
+  function apply(mode) {
+    if (mode === 'dark' || mode === 'light') root.setAttribute('data-theme', mode);
+    else root.removeAttribute('data-theme');
+  }
+
+  function current() {
+    try { return localStorage.getItem(KEY) || 'system'; }
+    catch (e) { return 'system'; }
+  }
+
+  function updateLabels() {
+    var mode = current();
+    document.querySelectorAll('[data-theme-toggle]').forEach(function (btn) {
+      btn.setAttribute('aria-pressed', mode === 'dark' ? 'true' : 'false');
+      btn.setAttribute('title', mode === 'dark' ? 'Switch to light' : mode === 'light' ? 'Follow system' : 'Switch to dark');
+    });
+  }
+
+  apply(current());
+  updateLabels();
+
+  document.addEventListener('click', function (e) {
+    var btn = e.target && e.target.closest ? e.target.closest('[data-theme-toggle]') : null;
+    if (!btn) return;
+    var mode = current();
+    var next = mode === 'dark' ? 'light' : mode === 'light' ? 'system' : 'dark';
+    try { localStorage.setItem(KEY, next); } catch (err) {}
+    apply(next);
+    updateLabels();
+  });
+})();
