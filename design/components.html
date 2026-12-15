@@ -1,0 +1,147 @@
+<!doctype html>
+<html lang="en" data-theme="light">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>AAS component states</title>
+  <link rel="stylesheet" href="../admin/public/design-tokens.css">
+  <link rel="stylesheet" href="../admin/public/components.css">
+  <style>
+    body { margin: 0; font-family: var(--font-sans); background: var(--color-bg); color: var(--color-text); }
+    main { max-width: 1100px; margin: 0 auto; padding: var(--space-5) var(--space-4) var(--space-6); }
+    h1 { font-family: var(--font-display); font-size: var(--text-xl); margin: 0 0 var(--space-2); }
+    h2 { font-family: var(--font-display); font-size: 1.25rem; margin: var(--space-5) 0 var(--space-3); }
+    .row { display: flex; flex-wrap: wrap; gap: var(--space-3); align-items: center; }
+    .grid { display: grid; gap: var(--space-4); grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); }
+    .cell { display: grid; gap: var(--space-2); align-content: start; }
+    .label { font-size: 0.78rem; color: var(--color-muted); font-weight: 600; text-transform: uppercase; letter-spacing: 0.06em; }
+    .panel { background: var(--color-surface); border: 1px solid var(--color-border); border-radius: var(--radius); padding: var(--space-4); }
+    .theme-toggle { margin-left: auto; }
+  </style>
+</head>
+<body>
+<main>
+  <div class="row">
+    <h1>AAS components</h1>
+    <button class="btn btn--ghost btn--sm theme-toggle" type="button" id="theme">Toggle dark mode</button>
+  </div>
+  <p class="label">Every state is shown without interaction, using the .is-* classes that mirror real hover and focus.</p>
+
+  <h2>Buttons</h2>
+  <div class="panel grid">
+    <div class="cell"><span class="label">Primary</span>
+      <div class="row">
+        <button class="btn btn--primary">Default</button>
+        <button class="btn btn--primary is-hover">Hover</button>
+        <button class="btn btn--primary is-focus">Focus</button>
+        <button class="btn btn--primary is-active">Active</button>
+        <button class="btn btn--primary" disabled>Disabled</button>
+        <button class="btn btn--primary" aria-busy="true"><span class="spinner" aria-hidden="true"></span>Saving</button>
+      </div>
+    </div>
+    <div class="cell"><span class="label">Secondary, ghost, danger</span>
+      <div class="row">
+        <button class="btn">Secondary</button>
+        <button class="btn btn--ghost">Ghost</button>
+        <button class="btn btn--danger">Remove</button>
+        <button class="btn" disabled>Disabled</button>
+      </div>
+    </div>
+    <div class="cell"><span class="label">Sizes</span>
+      <div class="row">
+        <button class="btn btn--sm btn--primary">Small</button>
+        <button class="btn btn--primary">Medium</button>
+        <button class="btn btn--lg btn--primary">Large</button>
+      </div>
+    </div>
+  </div>
+
+  <h2>Form fields</h2>
+  <div class="panel grid">
+    <div class="field"><label class="field__label" for="f1">Default</label><input class="input" id="f1" placeholder="Full name"></div>
+    <div class="field"><label class="field__label" for="f2">Focus</label><input class="input is-focus" id="f2" value="Asha Verma"></div>
+    <div class="field"><label class="field__label" for="f3">Error</label>
+      <input class="input" id="f3" aria-invalid="true" aria-describedby="f3-e" value="not-an-email">
+      <span class="field__error" id="f3-e">Enter an email address such as name@example.org.</span></div>
+    <div class="field"><label class="field__label" for="f4">Disabled</label><input class="input" id="f4" disabled value="Locked by approval"></div>
+    <div class="field"><label class="field__label" for="f5">Read only</label><input class="input" id="f5" readonly value="Generated reference"></div>
+    <div class="field"><label class="field__label" for="f6">With hint</label>
+      <span class="field__hint" id="f6-h">Shown publicly, in English and Hindi.</span>
+      <textarea class="textarea" id="f6" aria-describedby="f6-h">Our mission</textarea></div>
+  </div>
+
+  <h2>Checkboxes and radios</h2>
+  <div class="panel grid">
+    <label class="check"><input type="checkbox" checked> Receive monthly updates</label>
+    <label class="check"><input type="checkbox"> Volunteer interest</label>
+    <label class="check"><input type="checkbox" disabled> Locked option</label>
+    <label class="check"><input type="radio" name="r" checked> Donate once</label>
+    <label class="check"><input type="radio" name="r"> Donate monthly</label>
+  </div>
+
+  <h2>Badges and alerts</h2>
+  <div class="panel">
+    <div class="row">
+      <span class="badge badge--neutral">Draft</span>
+      <span class="badge badge--brand">Published</span>
+      <span class="badge badge--success">Verified</span>
+      <span class="badge badge--warning">Awaiting review</span>
+      <span class="badge badge--danger">Rejected</span>
+      <span class="badge badge--info">Scheduled</span>
+    </div>
+    <div class="grid" style="margin-top: var(--space-4)">
+      <div class="alert alert--info"><span aria-hidden="true">i</span><div><strong>Scheduled</strong><br>This page publishes on Friday at 09:00.</div></div>
+      <div class="alert alert--warning"><span aria-hidden="true">!</span><div><strong>Review needed</strong><br>Two images still lack consent records.</div></div>
+      <div class="alert alert--danger"><span aria-hidden="true">x</span><div><strong>Could not save</strong><br>Your connection dropped. Your draft is kept on this device.</div></div>
+      <div class="alert alert--success"><span aria-hidden="true">✓</span><div><strong>Published</strong><br>The change is live in English and Hindi.</div></div>
+    </div>
+  </div>
+
+  <h2>Loading, progress, skeletons and dividers</h2>
+  <div class="panel grid">
+    <div class="cell"><span class="label">Spinner</span><span class="spinner" role="status"><span class="sr-only">Loading</span></span></div>
+    <div class="cell"><span class="label">Progress 60%</span><div class="progress" style="--progress: 60%"><span></span></div></div>
+    <div class="cell"><span class="label">Skeleton</span>
+      <div class="skeleton-block" style="height: 14px; width: 80%"></div>
+      <div class="skeleton-block" style="height: 14px; width: 60%"></div></div>
+    <div class="cell"><span class="label">Divider</span><hr class="divider"><span>Section content</span></div>
+  </div>
+
+  <h2>Tooltip and card</h2>
+  <div class="panel grid">
+    <div class="cell"><span class="label">Tooltip</span>
+      <div class="row"><button class="btn" data-tooltip="Exports the current ledger as CSV">Export</button></div></div>
+    <div class="cell"><span class="label">Interactive card</span>
+      <article class="card card--interactive is-hover panel" style="padding: var(--space-3)">
+        <div class="card__media"><div class="skeleton-block" style="height: 90px"></div></div>
+        <h3 style="font-family: var(--font-display); margin: var(--space-2) 0 0">Programme title</h3>
+        <p class="field__hint">One line of supporting copy.</p>
+      </article></div>
+  </div>
+
+  <h2>Navigation</h2>
+  <div class="panel grid">
+    <nav aria-label="Breadcrumb"><ol class="breadcrumbs">
+      <li><a href="#">Home</a></li><li><a href="#">Programmes</a></li><li aria-current="page">Education</li>
+    </ol></nav>
+    <nav aria-label="Pagination"><ul class="pagination">
+      <li><a href="#" aria-disabled="true">Previous</a></li>
+      <li><a href="#" aria-current="page">1</a></li><li><a href="#">2</a></li><li><a href="#">3</a></li>
+      <li><a href="#">Next</a></li>
+    </ul></nav>
+  </div>
+
+  <h2>Type</h2>
+  <div class="panel">
+    <p style="font-family: var(--font-display); font-size: var(--text-2xl); margin: 0; line-height: 1.1">Be the change you want to see</p>
+    <p style="margin: var(--space-2) 0 0">Manrope carries body text, data and interface labels. This line checks Hindi shaping: शिक्षा, स्वास्थ्य और सशक्तिकरण.</p>
+  </div>
+</main>
+<script>
+  document.getElementById('theme').addEventListener('click', function () {
+    var root = document.documentElement;
+    root.setAttribute('data-theme', root.getAttribute('data-theme') === 'dark' ? 'light' : 'dark');
+  });
+</script>
+</body>
+</html>

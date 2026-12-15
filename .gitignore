@@ -1,0 +1,7 @@
+wrangler.generated.toml
+node_modules/
+admin/dist/
+admin/node_modules/
+browser-tests/node_modules/
+browser-tests/playwright-report/
+browser-tests/test-results/
