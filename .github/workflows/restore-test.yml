@@ -1,0 +1,42 @@
+# Monthly restore test: loads the newest nightly backup into a separate scratch database and checks it.
+# A backup that has never been restored is not a backup. The scratch database must never be the production one.
+name: Restore test
+
+on:
+  schedule:
+    - cron: '0 3 1 * *'     # 1st of each month
+  workflow_dispatch:
+
+jobs:
+  restore:
+    runs-on: ubuntu-latest
+    environment: staging
+    env:
+      CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+      CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+      DOCUMENTS_BUCKET: ${{ vars.DOCUMENTS_BUCKET }}
+      SCRATCH_DB: aas-db-restore-test
+      PRODUCTION_DB: ${{ vars.D1_DATABASE_NAME }}
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - name: Refuse to run against production
+        run: |
+          if [ "$SCRATCH_DB" = "$PRODUCTION_DB" ] || [ -z "$PRODUCTION_DB" ]; then
+            echo "The scratch database must be separate from production." >&2; exit 1
+          fi
+      - name: Fetch the newest backup
+        run: |
+          LATEST=$(npx wrangler r2 object list "$DOCUMENTS_BUCKET" --prefix backups/ --remote --json | node -e "let s='';process.stdin.on('data',d=>s+=d).on('end',()=>{const a=JSON.parse(s).sort((x,y)=>String(y.key).localeCompare(String(x.key)));console.log(a[0]?.key??'')})")
+          test -n "$LATEST" || { echo "No backup found." >&2; exit 1; }
+          npx wrangler r2 object get "$DOCUMENTS_BUCKET/$LATEST" --file=backup.sql.gz --remote
+          gunzip backup.sql.gz
+      - name: Load into the scratch database
+        run: npx wrangler d1 execute "$SCRATCH_DB" --remote --file=backup.sql
+      - name: Check the restored data
+        run: |
+          npx wrangler d1 execute "$SCRATCH_DB" --remote --command="SELECT COUNT(*) AS users FROM users; SELECT COUNT(*) AS pages FROM pages; SELECT COUNT(*) AS journal_lines FROM journal_lines;"

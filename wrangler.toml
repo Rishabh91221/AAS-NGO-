@@ -1,0 +1,95 @@
+name = "aas-platform"
+main = "src/index.ts"
+compatibility_date = "2025-01-01"
+compatibility_flags = ["nodejs_compat"]
+
+[[d1_databases]]
+binding = "DB"
+database_name = "aas-db"
+database_id = "REPLACE_WITH_D1_ID"
+migrations_dir = "migrations"
+
+[[kv_namespaces]]
+binding = "KV"
+id = "REPLACE_WITH_KV_ID"
+
+[[durable_objects.bindings]]
+name = "RATE_LIMITER"
+class_name = "RateLimitDO"
+
+[exports.RateLimitDO]
+type = "durable-object"
+storage = "sqlite"
+
+[[r2_buckets]]
+binding = "MEDIA"
+bucket_name = "aas-media"
+
+[[r2_buckets]]
+binding = "DOCUMENTS"
+bucket_name = "aas-documents-private"
+
+[triggers]
+crons = ["*/5 * * * *"]
+
+[assets]
+directory = "./admin/dist"
+binding = "ASSETS"
+not_found_handling = "single-page-application"
+run_worker_first = true
+
+[vars]
+ENVIRONMENT = "development"
+PUBLIC_BASE_URL = "http://localhost:8787"
+ORG_NAME = "AAS — Aspire Acquire Support"
+ORG_REG_NUMBER = ""
+MAIL_FROM = "REPLACE_WITH_MAIL_FROM"
+TURNSTILE_SITE_KEY = "REPLACE_WITH_TURNSTILE_SITE_KEY"
+RAZORPAY_KEY_ID = "rzp_test_REPLACE"
+PAYMENT_PROVIDER = "cashfree"
+CASHFREE_ENV = "sandbox"
+SCANNER_URL = "REPLACE_WITH_SCANNER_URL"
+
+# Secrets...
+# (keep the comments as before)
+
+[env.staging]
+name = "aas-platform-staging"
+
+[[env.staging.d1_databases]]
+binding = "DB"
+database_name = "aas-db-staging"
+database_id = "86125e04-0e3a-48b2-8c17-d724952cf374"
+migrations_dir = "migrations"
+
+[[env.staging.kv_namespaces]]
+binding = "KV"
+id = "ff9f0c146e334ce3a202ab6745b79854"
+
+[[env.staging.durable_objects.bindings]]
+name = "RATE_LIMITER"
+class_name = "RateLimitDO"
+
+[env.staging.exports.RateLimitDO]
+type = "durable-object"
+storage = "sqlite"
+
+[[env.staging.r2_buckets]]
+binding = "MEDIA"
+bucket_name = "aas-media-staging"
+
+[[env.staging.r2_buckets]]
+binding = "DOCUMENTS"
+bucket_name = "aas-documents-private-staging"
+
+[env.staging.vars]
+ENVIRONMENT = "staging"
+PUBLIC_BASE_URL = "https://aas-platform-staging.instituteguardian.workers.dev"
+ORG_NAME = "AAS — Aspire Acquire Support"
+ORG_REG_NUMBER = ""
+MAIL_FROM = "REPLACE_WITH_MAIL_FROM"
+TURNSTILE_SITE_KEY = "REPLACE_WITH_TURNSTILE_SITE_KEY"
+RAZORPAY_KEY_ID = "rzp_test_REPLACE"
+PAYMENT_PROVIDER = "cashfree"
+CASHFREE_ENV = "sandbox"
+SCANNER_URL = "https://<scanner host>/scan"

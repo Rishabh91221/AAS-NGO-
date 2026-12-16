@@ -1,0 +1,36 @@
+# Nightly backup of the production database, written to the private documents bucket (never to GitHub).
+# Restores are tested monthly by restore-test.yml. See docs/RECOVERY.md.
+name: Nightly backup
+
+on:
+  schedule:
+    - cron: '30 20 * * *'   # 02:00 India time
+  workflow_dispatch:
+
+jobs:
+  backup:
+    runs-on: ubuntu-latest
+    environment: production
+    env:
+      CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+      CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+      D1_DATABASE_NAME: ${{ vars.D1_DATABASE_NAME }}
+      DOCUMENTS_BUCKET: ${{ vars.DOCUMENTS_BUCKET }}
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - name: Export the database
+        run: |
+          STAMP=$(date -u +%Y-%m-%dT%H%M%SZ)
+          npx wrangler d1 export "$D1_DATABASE_NAME" --remote --output="db-$STAMP.sql"
+          gzip "db-$STAMP.sql"
+          echo "BACKUP_FILE=db-$STAMP.sql.gz" >> "$GITHUB_ENV"
+      - name: Store in the private bucket
+        run: |
+          npx wrangler r2 object put "$DOCUMENTS_BUCKET/backups/$BACKUP_FILE" --file="$BACKUP_FILE" --remote
+      - name: Confirm the copy exists
+        run: npx wrangler r2 object get "$DOCUMENTS_BUCKET/backups/$BACKUP_FILE" --file=/tmp/check.sql.gz --remote && test -s /tmp/check.sql.gz

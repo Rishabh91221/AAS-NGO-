@@ -1,0 +1,7 @@
+.git
+node_modules
+admin/node_modules
+admin/dist
+wrangler.generated.toml
+.wrangler
+*.log

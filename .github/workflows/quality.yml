@@ -1,0 +1,35 @@
+name: Pull request quality gates
+
+on:
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  quality:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: |
+            package-lock.json
+            admin/package-lock.json
+      - run: npm ci
+      - run: npm ci --prefix admin
+      - run: npm run typecheck
+      - run: npm test
+      - run: npm run admin:build
+      - run: npm audit --audit-level=moderate
+      - run: npm --prefix admin audit --audit-level=moderate
+      - run: node --test scanner/test/*.test.mjs
+      - run: npm run check:tokens
+      - uses: gitleaks/gitleaks-action@v3
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GITLEAKS_ENABLE_COMMENTS: "false"
