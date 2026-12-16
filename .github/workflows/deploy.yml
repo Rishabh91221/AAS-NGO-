@@ -76,7 +76,7 @@ jobs:
           npx playwright test
       - name: Keep the report when a check fails
         if: failure()
-        uses: actions/upload-artifact@v6
+        uses: actions/upload-artifact@v7
         with:
           name: staging-browser-report
           path: browser-tests/playwright-report
@@ -134,7 +134,7 @@ jobs:
           npx playwright test --project=desktop-light --project=phone-390
       - name: Keep the report when a check fails
         if: failure()
-        uses: actions/upload-artifact@v6
+        uses: actions/upload-artifact@v7
         with:
           name: production-browser-report
           path: browser-tests/playwright-report
