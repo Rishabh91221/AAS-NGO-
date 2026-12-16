@@ -7,6 +7,7 @@ import { hasPermission } from './rbac';
 export const SESSION_COOKIE = '__Host-aas_session';
 const IDLE_TIMEOUT_S = 30 * 60;
 const ABSOLUTE_TIMEOUT_S = 8 * 60 * 60;
+const LAST_SEEN_WRITE_INTERVAL_S = 60;
 
 export interface NewSession {
   token: string;
@@ -32,13 +33,14 @@ export async function resolveSession(
   token: string,
 ): Promise<{ user: SessionUser; csrfToken: string } | null> {
   const now = Math.floor(Date.now() / 1000);
+  const tokenHash = await sha256Hex(token);
   const row = await db
     .prepare(
       `SELECT s.user_id, s.csrf_token, s.last_seen_at, s.expires_at, u.email, u.name, u.status
          FROM sessions s JOIN users u ON u.id = s.user_id
         WHERE s.token_hash = ?`,
     )
-    .bind(await sha256Hex(token))
+    .bind(tokenHash)
     .first<{
       user_id: string;
       csrf_token: string;
@@ -51,14 +53,16 @@ export async function resolveSession(
 
   if (!row || row.status !== 'active') return null;
   if (now > row.expires_at || now - row.last_seen_at > IDLE_TIMEOUT_S) {
-    await db.prepare('DELETE FROM sessions WHERE token_hash = ?').bind(await sha256Hex(token)).run();
+    await db.prepare('DELETE FROM sessions WHERE token_hash = ?').bind(tokenHash).run();
     return null;
   }
 
-  await db
-    .prepare('UPDATE sessions SET last_seen_at = ? WHERE token_hash = ?')
-    .bind(now, await sha256Hex(token))
-    .run();
+  if (now - row.last_seen_at >= LAST_SEEN_WRITE_INTERVAL_S) {
+    await db
+      .prepare('UPDATE sessions SET last_seen_at = ? WHERE token_hash = ? AND last_seen_at <= ?')
+      .bind(now, tokenHash, now - LAST_SEEN_WRITE_INTERVAL_S)
+      .run();
+  }
 
   const roles = await db
     .prepare('SELECT role FROM user_roles WHERE user_id = ?')

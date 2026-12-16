@@ -498,7 +498,7 @@ export function publicFormRoutes(loadForm: (env: Env, key: string) => Promise<{ 
     const key = c.req.param('key');
     const back = `/s/${lang}/forms/${key}`;
     const ip = clientIp(c.req.raw);
-    const limit = await rateLimit(c.env.KV, `form-builder-${key}`, ip, 8, 10 * 60);
+    const limit = await rateLimit(c.env, `form-builder-${key}`, ip, 8, 10 * 60);
     if (!limit.allowed) return c.redirect(`${back}?error=rate_limited`, 303);
     const form = await loadForm(c.env, key);
     if (!form) return c.notFound();

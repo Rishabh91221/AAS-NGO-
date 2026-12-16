@@ -10,6 +10,7 @@ const { DatabaseSync } = nodeRequire('node:sqlite') as { DatabaseSync: new (path
 import { readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { randomToken, hashPassword } from '../src/lib/crypto';
+import { RateLimitDO } from '../src/security/rate-limit-do';
 
 const MIGRATIONS = join(process.cwd(), 'migrations');
 
@@ -87,6 +88,54 @@ export function createFakeKv(): KVNamespace {
   return kv as unknown as KVNamespace;
 }
 
+export function createFakeRateLimitNamespace(): DurableObjectNamespace {
+  const objects = new Map<string, RateLimitDO>();
+  return {
+    idFromName: (name: string) => name as unknown as DurableObjectId,
+    get: (id: DurableObjectId) => ({
+      fetch: async (input: RequestInfo | URL, init?: RequestInit) => {
+        const key = String(id);
+        let object = objects.get(key);
+        if (!object) {
+          const counters = new Map<string, { window_start: number; expires_at_ms: number; count: number }>();
+          const sql = {
+            exec: <T extends Record<string, SqlStorageValue> = Record<string, SqlStorageValue>>(
+              query: string,
+              ...bindings: SqlStorageValue[]
+            ) => {
+              const normalized = query.replace(/\s+/g, ' ').trim().toLowerCase();
+              let rows: T[] = [];
+              if (normalized.startsWith('delete from rate_limits')) {
+                const nowMs = Number(bindings[0]);
+                for (const [counterKey, counter] of counters) {
+                  if (counter.expires_at_ms <= nowMs) counters.delete(counterKey);
+                }
+              } else if (normalized.startsWith('select window_start')) {
+                const current = counters.get(String(bindings[0]));
+                rows = current ? [current as unknown as T] : [];
+              } else if (normalized.startsWith('insert into rate_limits')) {
+                counters.set(String(bindings[0]), {
+                  window_start: Number(bindings[1]),
+                  expires_at_ms: Number(bindings[2]),
+                  count: Number(bindings[3]),
+                });
+              }
+              return { toArray: () => rows } as unknown as SqlStorageCursor<T>;
+            },
+          };
+          const storage = {
+            sql,
+            transactionSync: <T,>(callback: () => T) => callback(),
+          };
+          object = new RateLimitDO({ storage } as unknown as DurableObjectState);
+          objects.set(key, object);
+        }
+        return object.fetch(new Request(input, init));
+      },
+    }) as DurableObjectStub,
+  } as unknown as DurableObjectNamespace;
+}
+
 export async function seedUser(
   db: D1Database,
   opts: { email: string; name: string; password: string; roles: string[] },
@@ -102,11 +151,32 @@ export async function seedUser(
   return id;
 }
 
+export async function withStudioVersion(db: D1Database, path: string, body: unknown): Promise<unknown> {
+  if (!body || typeof body !== 'object' || Array.isArray(body)) return body;
+  const input = body as Record<string, unknown>;
+  if (Number.isSafeInteger(input.expectedVersion)) return body;
+
+  const pageId =
+    /^\/api\/studio\/pages\/([^/]+)\/blocks$/.exec(path)?.[1] ??
+    /^\/api\/cms\/pages\/([^/]+)$/.exec(path)?.[1] ??
+    /^\/api\/cms\/pages\/([^/]+)\/restore\/[^/]+$/.exec(path)?.[1];
+  const sectionId = /^\/api\/sections\/([^/]+)$/.exec(path)?.[1];
+  const query = pageId
+    ? db.prepare('SELECT content_version FROM pages WHERE id = ?').bind(pageId)
+    : sectionId
+      ? db.prepare('SELECT content_version FROM saved_sections WHERE id = ?').bind(sectionId)
+      : null;
+  if (!query) return body;
+  const row = await query.first<{ content_version: number }>();
+  return row ? { ...input, expectedVersion: row.content_version } : body;
+}
+
 /** Environment for the Worker, using development mode so Turnstile is bypassed locally. */
 export function testEnv(db: D1Database, overrides: Record<string, unknown> = {}): Record<string, unknown> {
   return {
     DB: db,
     KV: createFakeKv(),
+    RATE_LIMITER: createFakeRateLimitNamespace(),
     ASSETS: { fetch: async () => new Response('asset', { status: 404 }) },
     MEDIA: undefined,
     DOCUMENTS: undefined,

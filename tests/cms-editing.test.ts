@@ -1,7 +1,7 @@
 // CMS editing: search and share details, draft preview, and restoring earlier revisions.
 import { beforeEach, describe, expect, it } from 'vitest';
 import app from '../src/index';
-import { createTestDb, seedUser, testEnv } from './helpers';
+import { createTestDb, seedUser, testEnv, withStudioVersion } from './helpers';
 import { base32Decode, hotp } from '../src/security/totp';
 import { publishScheduledPages } from '../src/scheduled';
 
@@ -16,10 +16,10 @@ beforeEach(async () => {
 });
 
 const req = (path: string, init: RequestInit = {}) => app.request(path, init, env as never);
-const jsonReq = (path: string, body: unknown, extra: Record<string, string> = {}) =>
-  req(path, { method: 'POST', headers: { 'Content-Type': 'application/json', ...extra }, body: JSON.stringify(body) });
-const jsonPut = (path: string, body: unknown, extra: Record<string, string> = {}) =>
-  req(path, { method: 'PUT', headers: { 'Content-Type': 'application/json', ...extra }, body: JSON.stringify(body) });
+const jsonReq = async (path: string, body: unknown, extra: Record<string, string> = {}) =>
+  req(path, { method: 'POST', headers: { 'Content-Type': 'application/json', ...extra }, body: JSON.stringify(await withStudioVersion(db, path, body)) });
+const jsonPut = async (path: string, body: unknown, extra: Record<string, string> = {}) =>
+  req(path, { method: 'PUT', headers: { 'Content-Type': 'application/json', ...extra }, body: JSON.stringify(await withStudioVersion(db, path, body)) });
 
 /** Editors have no MFA enrolment, so login returns a full session. */
 async function editorAuth(): Promise<Record<string, string>> {
@@ -92,6 +92,35 @@ describe('draft preview', () => {
 });
 
 describe('version history', () => {
+  it('snapshots and restores Studio blocks with their page template', async () => {
+    await db
+      .prepare(
+        'INSERT INTO pages (id, slug, lang, title, draft_body, draft_blocks, template) VALUES (?, ?, ?, ?, ?, ?, ?)',
+      )
+      .bind('p-blocks', 'blocks', 'en', 'Block page', 'Old block text', '[{"type":"heading","level":2,"text":"Old block text"}]', 'landing')
+      .run();
+    const auth = await editorAuth();
+    const saved = await jsonPut('/api/cms/pages/p-blocks', { title: 'Text page', body: 'Replaced blocks.' }, auth);
+    expect(saved.status).toBe(200);
+    const revisions = await req('/api/cms/pages/p-blocks/revisions', { headers: auth });
+    const { revisions: items } = await revisions.json() as { revisions: { id: string }[] };
+    expect(items).toHaveLength(1);
+
+    const preview = await req(`/api/cms/pages/p-blocks/revisions/${items[0]!.id}`, { headers: auth });
+    const { revision } = await preview.json() as { revision: { draft_blocks: string; template: string } };
+    expect(JSON.parse(revision.draft_blocks)).toEqual([{ type: 'heading', level: 2, text: 'Old block text' }]);
+    expect(revision.template).toBe('landing');
+
+    const restored = await jsonReq(`/api/cms/pages/p-blocks/restore/${items[0]!.id}`, {}, auth);
+    expect(restored.status).toBe(200);
+    const page = await db
+      .prepare('SELECT draft_blocks, template FROM pages WHERE id = ?')
+      .bind('p-blocks')
+      .first<{ draft_blocks: string; template: string }>();
+    expect(JSON.parse(page!.draft_blocks)).toEqual([{ type: 'heading', level: 2, text: 'Old block text' }]);
+    expect(page!.template).toBe('landing');
+  });
+
   it('restores an earlier revision into the draft and keeps the current draft as a revision', async () => {
     await insertPage('p6', { draft_body: 'Current text.' });
     await db

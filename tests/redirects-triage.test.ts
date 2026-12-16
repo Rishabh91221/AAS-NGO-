@@ -38,6 +38,12 @@ describe('redirect validation', () => {
 });
 
 describe('public redirects', () => {
+  it('sends the bare root to the public English homepage', async () => {
+    const res = await app.request('/', {}, env as never);
+    expect(res.status).toBe(301);
+    expect(res.headers.get('Location')).toBe('/s/en');
+  });
+
   it('sends a visitor to the target with the recorded status', async () => {
     db.raw.prepare("INSERT INTO redirects (id, from_path, to_path, status_code) VALUES ('r1', '/about-us', '/s/en/our-story', 301)").run();
     const res = await app.request('/About-Us/', {}, env as never);

@@ -1,7 +1,7 @@
 // Step-up re-authentication, page review and scheduled publishing, search permissions.
 import { beforeEach, describe, expect, it } from 'vitest';
 import app from '../src/index';
-import { createTestDb, seedUser, testEnv } from './helpers';
+import { createTestDb, seedUser, testEnv, withStudioVersion } from './helpers';
 import { base32Decode, hotp } from '../src/security/totp';
 import { publishScheduledPages } from '../src/scheduled';
 
@@ -81,11 +81,16 @@ describe('page review and scheduled publishing', () => {
     const author = await enrolledSession('admin@aas.test');
     const id = await draftPage(author.auth);
     await jsonReq(`/api/cms/pages/${id}/submit`, {}, author.auth);
-    await req(`/api/cms/pages/${id}`, {
+    const body = await withStudioVersion(db, `/api/cms/pages/${id}`, {
+      title: 'Impact note',
+      body: 'Changed after review.',
+    });
+    const saved = await req(`/api/cms/pages/${id}`, {
       method: 'PUT',
       headers: { 'Content-Type': 'application/json', ...author.auth },
-      body: JSON.stringify({ title: 'Impact note', body: 'Changed after review.' }),
+      body: JSON.stringify(body),
     });
+    expect(saved.status).toBe(200);
     const row = await db.prepare('SELECT review_status, submitted_by FROM pages WHERE id = ?').bind(id).first<{ review_status: string; submitted_by: string | null }>();
     expect(row).toEqual({ review_status: 'draft', submitted_by: null });
   });

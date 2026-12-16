@@ -1,6 +1,6 @@
 # AAS Platform
 
-Working codebase for the AAS platform, matching the architecture document. It includes the public website, the admin CMS, two-factor sign-in, donations through Razorpay, receipts with QR verification, the accounting ledger, and the programme, people and media modules.
+Working codebase for the AAS platform, matching the architecture document. It includes the public website, the admin CMS, two-factor sign-in, donations through Cashfree (currently configured) or Razorpay, receipts with QR verification, the accounting ledger, and the programme, people and media modules.
 
 ## Stack
 
@@ -20,7 +20,7 @@ Working codebase for the AAS platform, matching the architecture document. It in
 ## Layout
 
 ```
-migrations/             SQL (0001–0035): identity, CMS, donations, audit, MFA, donors, documents,
+migrations/             SQL (0001–0044): identity, CMS, donations, audit, MFA, donors, documents,
                         accounting, programmes and people, site content (EN and HI),
                         review and step-up, centres, templates, notifications, document
                         approvals, website studio blocks, attachments, suppressions, campaigns
@@ -48,7 +48,7 @@ admin/src/              React admin: login with MFA, module screens, volunteer s
                         analytics, accounting reports, trial balance, website pages
 admin/public/           site.css, design-tokens.css, site-donate.js
 design/                 design tokens and homepage prototype
-tests/                  283 tests (the scanner in scanner/ has 8 more, run with node --test scanner/test/): security, TOTP, controls, accounting, users, Cashfree, review, step-up, search, end to end, page and section templates, listing and form pages, wording, fonts
+tests/                  Vitest coverage for security, TOTP, controls, accounting, users, payments, review, step-up, search, end-to-end flows, Studio blocks and public pages
 ```
 
 ## Setup
@@ -61,10 +61,12 @@ tests/                  283 tests (the scanner in scanner/ has 8 more, run with 
 3. Apply migrations: `npm run db:migrate:local` (or `npm run db:migrate:prod`).
 4. Set secrets. Never commit them:
    - `npx wrangler secret put TURNSTILE_SECRET_KEY`
-   - `npx wrangler secret put RAZORPAY_KEY_SECRET`
-   - `npx wrangler secret put RAZORPAY_WEBHOOK_SECRET`
    - `npx wrangler secret put MFA_ENCRYPTION_KEY` (32 random bytes, base64url: `openssl rand -base64 32 | tr '+/' '-_' | tr -d '='`)
-5. Fill the placeholders in `wrangler.toml`: site URL, organisation name and registration number, Turnstile site key, Razorpay key ID.
+   - `npx wrangler secret put SCANNER_TOKEN` (required; use the token configured on the ClamAV service)
+   - Cashfree (the checked-in configuration): `npx wrangler secret put CASHFREE_CLIENT_ID` and `npx wrangler secret put CASHFREE_CLIENT_SECRET`
+   - Or Razorpay: `npx wrangler secret put RAZORPAY_KEY_SECRET` and `npx wrangler secret put RAZORPAY_WEBHOOK_SECRET`
+   - Optional transactional email: `npx wrangler secret put RESEND_API_KEY`
+5. Fill the placeholders in `wrangler.toml`: site URL, organisation name and registration number, Turnstile site key, HTTPS `SCANNER_URL`, and the credentials for the selected payment provider.
 6. Build the admin: `npm run admin:build`.
 7. Create the first administrator (prints SQL; the password is never saved to disk):
    ```
@@ -80,16 +82,16 @@ tests/                  283 tests (the scanner in scanner/ has 8 more, run with 
 9. Hindi receipts (optional): upload the Devanagari font to private storage once:
    `npx wrangler r2 object put aas-documents-private/fonts/NotoSansDevanagari-Regular.ttf --file assets/fonts/NotoSansDevanagari-Regular.ttf --remote`
    The font is under the SIL Open Font License (see `assets/fonts/OFL.txt`). Without it, receipts use plain ASCII text.
-13. Malware scanner (required before any file can be stored). The platform uses ClamAV, which is free and open source. The ready-to-run service is in `scanner/` (see `scanner/README.md`). Build it on any host with Docker and at least 2 GB of memory, put it behind HTTPS, then:
+10. Malware scanner (required before any file can be stored). The platform uses ClamAV, which is free and open source. The ready-to-run service is in `scanner/` (see `scanner/README.md`). Build it on any host with Docker and at least 2 GB of memory, put it behind HTTPS, then:
    - set `SCANNER_URL` in `wrangler.toml` to its address (for example `https://scanner.your-domain.org/scan`);
    - `npx wrangler secret put SCANNER_TOKEN` with the same token the scanner was started with.
    Without both values, uploads and report PDFs are refused with "could not be checked", so nothing unscanned is ever stored.
-10. Configure the gateway webhook, for the gateway you use:
+11. Configure the gateway webhook, for the gateway you use:
    - Razorpay: `https://<your-domain>/api/webhooks/payments/razorpay`, with the secret from step 4.
    - Cashfree: `https://<your-domain>/api/webhooks/payments/cashfree`, signed with `CASHFREE_CLIENT_SECRET`.
    Set `PAYMENT_PROVIDER` in `wrangler.toml` to match. Test the full payment in the gateway's sandbox first.
-11. Scheduled publishing runs from the cron trigger in `wrangler.toml` (every five minutes). Nothing else is needed.
-12. Test locally: `npm test`. Type check: `npm run typecheck`. Dev server: `npm run dev`.
+12. Scheduled publishing runs from the cron trigger in `wrangler.toml` (every five minutes). Nothing else is needed.
+13. Test locally: `npm test`. Type check: `npm run typecheck`. Dev server: `npm run dev`.
 
 ## Review, approval and scheduling
 
@@ -128,7 +130,7 @@ Editors can define their own content types (for example *news*), each with typed
 - English/Hindi translation links are explicit; each linked entry retains its own review and publication state.
 - Pages and custom content entries can be unpublished with step-up verification without deleting their draft or revision history.
 
-Tests: `tests/content-model.test.ts`. The latest code-level completion changes have not been tested or built.
+Tests: `tests/content-model.test.ts`.
 
 ## Recovery codes
 
@@ -220,7 +222,7 @@ Every centre item follows the review rule used for website pages: **draft**, the
 - Lost-device recovery for the only administrator uses the offline script (needs database access).
 - The chart of accounts and accounting policies must be reviewed by the organisation's chartered accountant.
 - Nothing has been run against a live Cloudflare account, a live gateway, Resend, or real keys. Deploy to staging first, then run a security test before real donor or staff data is stored.
-- Malware scanning for PDFs and photos uses ClamAV, which you run yourself in `scanner/` (setup, step 13). Until it is running and configured, no file can be uploaded or generated. The scanner is one check among several: uploads are also checked for file type and for scripts or launch actions, and files are always served as downloads.
+- Malware scanning for PDFs and photos uses ClamAV, which you run yourself in `scanner/` (setup, step 10). Until it is running and configured, no file can be uploaded or generated. The scanner is one check among several: uploads are also checked for file type and for scripts or launch actions, and files are always served as downloads.
 - The Hindi wording (feed labels, empty-state messages, form labels, donation messages, the unsubscribe page and the campaign footer) reads naturally, but the unsubscribe page and footer carry legal weight. The organisation should confirm that wording before the site goes live. It is edited under Site settings → Wording.
 - The homepage's built-in hero text is still in code. It is replaced as soon as a page with the slug `home` is published in that language. Record titles and descriptions are shown as they were entered, so they appear in whatever language staff wrote them.
 - Bulk email sends a batch of 40 messages every five minutes, so a campaign of 2,000 takes about four hours. Cron-driven sending needs a Workers plan with enough subrequest allowance for that batch size.
@@ -229,9 +231,7 @@ Every centre item follows the review rule used for website pages: **draft**, the
 
 ## Status
 
-Validation status for this delivered source archive: tests, type-checking, dependency installation and builds have intentionally NOT been run, per the owner’s instruction. Earlier status statements in project history are not a verification of this archive. Live deployment, real provider credentials, migration application, browser review and independent security review remain outstanding.
-
-Before go-live, run `npm install`, then `npm test` and `npm run typecheck`, apply migrations 0015 and 0016 on staging, and repeat the end-to-end run on staging: build a landing page, create a saved section, submit it, approve it with an authenticator code, publish, and check the public page.
+Local validation is recorded in `docs/PLAN.md`. The root website redirect and Worker routing are exercised in local tests; deployment-specific acceptance remains outstanding. Do not use the placeholders in `wrangler.toml` for a live deployment.
 
 ## Site configuration (navigation, footer, identity, themes)
 
@@ -257,7 +257,7 @@ Everything a visitor reads on the public site is now set in Site settings, not i
 - **Form pages** (join, contact, support). Each has a title, an introduction and an **Accepting submissions** switch. When the switch is off, visitors see the closed notice and the form is not shown; a submission sent anyway is refused with the same notice. Field labels, button text, membership types and designations are wording.
 - **Wording.** Every phrase the site shows is one editable item in English and Hindi: empty messages, table headings, form labels and buttons, form messages, donation messages, the unsubscribe page and the campaign footer, and the interface text. Each item is labelled with its default English wording, and lists the placeholders it may use (for example `{from}` and `{to}`). Any other placeholder is refused when the settings are saved. Wording is escaped on output.
 - **Donation script.** The donation messages shown by the page come from the same wording, passed to the script as data attributes.
-- **Web fonts.** When a theme is active, the page loads the Google Fonts it uses (with Devanagari fallbacks) from fonts.googleapis.com, which the security headers already allow. Without an active theme, the default design uses system fonts and makes no font request. Visitors' IP addresses are sent to Google when these fonts load; if that is not acceptable, self-host the fonts.
+- **Web fonts.** Public pages use the selected theme's system-compatible font stacks and make no third-party font requests. This avoids disclosing visitor IP addresses to a font provider; self-hosted font files can be added later if AAS approves specific licensed fonts.
 
 Settings saved before this change still load: any missing page or phrase takes its default. The approval and publishing rules are unchanged, and a draft never changes the live site.
 
@@ -285,12 +285,8 @@ The follow-up implementation adds:
 - API responses use `Cache-Control: no-store`.
 - `docs/ARCHITECTURE.md` and `docs/SECURITY.md` document the preserved architecture and security rules.
 
-Apply all pending migrations through 0035 before deploying code that uses the new history, operations, editorial approval, contact-response delivery and media-consent revocation features. The original migrations 0028_form_metrics_schema.sql and 0029_blueprint_page_aliases.sql are preserved unchanged; the completion migrations are appended as 0030–0035. The public analytics endpoint is an aggregate trend signal and is not resistant to all automated traffic. Legacy media references are not retroactively indexed; the usage list is complete only for references created through the tracking-aware flows or explicitly registered by staff.
+Apply all pending migrations through 0044 before deploying this version. The original migrations 0028_form_metrics_schema.sql and 0029_blueprint_page_aliases.sql are preserved unchanged; later changes are appended as new migrations. The public analytics endpoint is an aggregate trend signal and is not resistant to all automated traffic. Legacy media references are not retroactively indexed; the usage list is complete only for references created through the tracking-aware flows or explicitly registered by staff.
 
-## Validation status for this handoff
+## Validation and release status
 
-Per the owner's instruction, no tests, type-check, dependency installation, or build were run during this code-level pass. The source has been edited but is not certified to compile or operate until the owner authorizes the later validation stage. Cloudflare resource IDs, secrets, payment sandbox credentials, scanner deployment, legal wording, privacy/consent approval, and staging/production operations remain environment- or organisation-dependent.
-
-## 2026-12-14 completion pass
-
-See **IMPLEMENTATION-REPORT.md** for the full requirement matrix, changed files, new migration 0036 (page soft-archive + form CSV export), and remaining gaps. Apply migrations through 0036. After `npm install` in the root and in `admin/`, the newly declared packages (`lucide-react`, `motion`, `react-hook-form`, `@tanstack/react-table`) become available for systematic UI modernisation.
+See `docs/PLAN.md` for current local validation and the remaining staging, browser, security-review and organisation-dependent gates. Never treat a successful local build as evidence that Cloudflare resources, payment webhooks, email, the malware scanner, legal wording or production operations have been verified.

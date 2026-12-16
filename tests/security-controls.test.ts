@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { decryptSecret, encryptSecret } from '../src/lib/vault';
 import { verifyTurnstile } from '../src/security/turnstile';
 import { rateLimit } from '../src/security/ratelimit';
+import { scanFile } from '../src/security/scan';
 import { randomKey, createFakeKv } from './helpers';
 import type { Env } from '../src/types';
 
@@ -72,18 +73,59 @@ describe('Turnstile', () => {
 describe('rate limiting', () => {
   it('allows up to the limit in a window, then blocks', async () => {
     const kv = createFakeKv();
+    const env = { KV: kv, ENVIRONMENT: 'development' };
     const now = 1_700_000_000_000;
     const results = [];
-    for (let i = 0; i < 4; i++) results.push((await rateLimit(kv, 'login', '198.51.100.1', 3, 900, now)).allowed);
+    for (let i = 0; i < 4; i++) results.push((await rateLimit(env, 'login', '198.51.100.1', 3, 900, now)).allowed);
     expect(results).toEqual([true, true, true, false]);
   });
 
   it('keeps separate counters per client and per scope', async () => {
     const kv = createFakeKv();
+    const env = { KV: kv, ENVIRONMENT: 'development' };
     const now = 1_700_000_000_000;
-    for (let i = 0; i < 3; i++) await rateLimit(kv, 'login', 'a', 3, 900, now);
-    expect((await rateLimit(kv, 'login', 'a', 3, 900, now)).allowed).toBe(false);
-    expect((await rateLimit(kv, 'login', 'b', 3, 900, now)).allowed).toBe(true);
-    expect((await rateLimit(kv, 'donate', 'a', 3, 900, now)).allowed).toBe(true);
+    for (let i = 0; i < 3; i++) await rateLimit(env, 'login', 'a', 3, 900, now);
+    expect((await rateLimit(env, 'login', 'a', 3, 900, now)).allowed).toBe(false);
+    expect((await rateLimit(env, 'login', 'b', 3, 900, now)).allowed).toBe(true);
+    expect((await rateLimit(env, 'donate', 'a', 3, 900, now)).allowed).toBe(true);
+  });
+});
+
+describe('malware scanning client', () => {
+  it('refuses missing or unsafe scanner endpoints without making a request', async () => {
+    let requests = 0;
+    const fetchImpl: typeof fetch = async () => {
+      requests++;
+      return new Response(JSON.stringify({ status: 'clean' }));
+    };
+
+    for (const SCANNER_URL of [undefined, 'http://scanner.example.org/scan', 'https://user:pass@scanner.example.org/scan', 'https://scanner.local/scan']) {
+      const result = await scanFile(
+        { SCANNER_URL, SCANNER_TOKEN: 'scanner-token' },
+        Uint8Array.of(1),
+        'file.pdf',
+        'application/pdf',
+        fetchImpl,
+      );
+      expect(result.status).toBe('unavailable');
+    }
+
+    expect(requests).toBe(0);
+  });
+
+  it('authenticates to the configured scanner and accepts only its clean response', async () => {
+    let authorization: string | null = null;
+    const cleanFetch: typeof fetch = async (_input, init) => {
+      authorization = new Headers(init?.headers).get('Authorization');
+      return new Response(JSON.stringify({ status: 'clean' }), { status: 200 });
+    };
+    const env = { SCANNER_URL: 'https://scanner.example.org/scan', SCANNER_TOKEN: 'scanner-token' };
+
+    expect(await scanFile(env, Uint8Array.of(1), 'file.pdf', 'application/pdf', cleanFetch)).toEqual({ status: 'clean' });
+    expect(authorization).toBe('Bearer scanner-token');
+
+    const unexpectedFetch: typeof fetch = async () =>
+      new Response(JSON.stringify({ status: 'unknown' }), { status: 200 });
+    expect((await scanFile(env, Uint8Array.of(1), 'file.pdf', 'application/pdf', unexpectedFetch)).status).toBe('unavailable');
   });
 });

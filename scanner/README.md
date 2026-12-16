@@ -20,6 +20,6 @@ ClamAV needs about 1 GB of memory for its virus database, so use a host with at 
 ## Test it
 
 ```
-node --test scanner/test/
+node --test scanner/test/*.test.mjs
 ```
 The tests use a fake ClamAV that speaks the real protocol, so they run without the virus database.

@@ -2,9 +2,43 @@
 import { escapeHtml } from '../lib/escape';
 import { parseStoredBlocks, renderBlocks, type Block, type FeedSource, type MediaSliderSlide } from './blocks';
 import { fill, type Copy, type CopyKey } from '../site/copy';
+import { mediaSrcSet, type VariantRecord } from '../media/variants';
 
 const fmtNumber = (n: number) => Number(n).toLocaleString('en-IN');
 const empty = (text: string) => `<p class="muted">${escapeHtml(text)}</p>`;
+
+async function responsiveMediaSources(db: D1Database, blocks: Block[]): Promise<Map<string, string>> {
+  const ids = new Set<string>();
+  for (const block of blocks) {
+    if (block.type === 'image') ids.add(block.mediaId);
+    if (block.type === 'media-slider') {
+      for (const slide of block.slides) {
+        if (slide.type === 'image') ids.add(slide.mediaId);
+      }
+    }
+  }
+  if (!ids.size) return new Map();
+
+  const placeholders = Array.from(ids, () => '?').join(', ');
+  const rows = await db
+    .prepare(
+      `SELECT id, media_id AS mediaId, variant_key AS variantKey, width, height, format,
+              storage_key AS storageKey, status
+         FROM media_variants
+        WHERE media_id IN (${placeholders}) AND status = 'ready'`,
+    )
+    .bind(...ids)
+    .all<VariantRecord>();
+  const grouped = new Map<string, VariantRecord[]>();
+  for (const row of rows.results) {
+    const list = grouped.get(row.mediaId) ?? [];
+    list.push(row);
+    grouped.set(row.mediaId, list);
+  }
+  return new Map(
+    Array.from(ids, (id) => [id, mediaSrcSet({ PUBLIC_BASE_URL: '' }, id, grouped.get(id) ?? [])]),
+  );
+}
 
 /** Governance kinds map to their wording keys. Unknown kinds show their stored name. */
 const KIND_KEY: Record<string, CopyKey> = {
@@ -116,7 +150,11 @@ export async function renderFeeds(db: D1Database, sources: FeedSource[], t: Copy
   return parts.join('');
 }
 
-async function renderMediaSlider(db: D1Database, block: Extract<Block, { type: 'media-slider' }>): Promise<string> {
+async function renderMediaSlider(
+  db: D1Database,
+  block: Extract<Block, { type: 'media-slider' }>,
+  srcSets: Map<string, string>,
+): Promise<string> {
   const valid: MediaSliderSlide[] = [];
   for (const slide of block.slides) {
     if (slide.type === 'image') {
@@ -136,12 +174,13 @@ async function renderMediaSlider(db: D1Database, block: Extract<Block, { type: '
   }
   if (valid.length === 0) return '';
   const label = valid.some((slide) => slide.type === 'video') ? 'Media slider' : 'Image slider';
-  const slides = valid.map((slide, index) => {
+  const slides = (await Promise.all(valid.map(async (slide, index) => {
     if (slide.type === 'image') {
-      return `<figure class="media-slider__slide${index === 0 ? ' is-active' : ''}" role="group" aria-roledescription="slide" aria-label="${index + 1} of ${valid.length}"><img src="/media/${slide.mediaId}" alt="${escapeHtml(slide.alt)}" loading="${index === 0 ? 'eager' : 'lazy'}">${slide.caption ? `<figcaption>${escapeHtml(slide.caption)}</figcaption>` : ''}</figure>`;
+      const srcSet = srcSets.get(slide.mediaId) ?? '';
+      return `<figure class="media-slider__slide${index === 0 ? ' is-active' : ''}" role="group" aria-roledescription="slide" aria-label="${index + 1} of ${valid.length}"><img src="/media/${slide.mediaId}"${srcSet ? ` srcset="${escapeHtml(srcSet)}" sizes="(max-width: 768px) 100vw, 1200px"` : ''} alt="${escapeHtml(slide.alt)}" loading="${index === 0 ? 'eager' : 'lazy'}" decoding="async">${slide.caption ? `<figcaption>${escapeHtml(slide.caption)}</figcaption>` : ''}</figure>`;
     }
     return `<figure class="media-slider__slide${index === 0 ? ' is-active' : ''}" role="group" aria-roledescription="slide" aria-label="${index + 1} of ${valid.length}"><video muted loop playsinline${slide.posterMediaId ? ` poster="/media/${slide.posterMediaId}"` : ''} preload="metadata" aria-label="${slide.caption ? escapeHtml(slide.caption) : 'Short video'}"><source src="/media/${slide.mediaId}"></video>${slide.caption ? `<figcaption>${escapeHtml(slide.caption)}</figcaption>` : ''}</figure>`;
-  }).join('');
+  }))).join('');
   const dots = block.dots ? `<div class="media-slider__dots" role="tablist" aria-label="Choose slide">${valid.map((_, i) => `<button type="button" role="tab" aria-label="Go to slide ${i + 1}" aria-selected="${i === 0 ? 'true' : 'false'}" data-slide="${i}"${i === 0 ? ' tabindex="0"' : ' tabindex="-1"' }></button>`).join('')}</div>` : '';
   const arrows = block.arrows ? '<button type="button" class="media-slider__arrow media-slider__arrow--prev" data-slider-prev aria-label="Previous slide">&#8249;</button><button type="button" class="media-slider__arrow media-slider__arrow--next" data-slider-next aria-label="Next slide">&#8250;</button>' : '';
   return `<section class="media-slider media-slider--${block.size}" data-media-slider data-autoplay="${block.autoplay ? 'true' : 'false'}" data-interval="${block.interval}" tabindex="0" role="region" aria-roledescription="carousel" aria-label="${label}"><div class="media-slider__stage">${slides}</div>${arrows}${dots}</section>`;
@@ -154,9 +193,17 @@ async function renderMediaSlider(db: D1Database, block: Extract<Block, { type: '
  */
 export async function renderPageBlocks(db: D1Database, blocks: Block[], t: Copy, lang: string, depth = 0): Promise<string> {
   const parts: string[] = [];
+  const srcSets = await responsiveMediaSources(db, blocks);
   for (const block of blocks) {
     if (block.type === 'media-slider') {
-      parts.push(await renderMediaSlider(db, block));
+      parts.push(await renderMediaSlider(db, block, srcSets));
+    } else if (block.type === 'image') {
+      const srcSet = srcSets.get(block.mediaId) ?? '';
+      parts.push(
+        `<figure class="studio-image"><img src="/media/${block.mediaId}"${srcSet ? ` srcset="${escapeHtml(srcSet)}" sizes="(max-width: 768px) 100vw, 960px"` : ''} alt="${escapeHtml(block.alt)}" loading="lazy" decoding="async">${
+          block.caption ? `<figcaption>${escapeHtml(block.caption)}</figcaption>` : ''
+        }</figure>`,
+      );
     } else if (block.type === 'feed') {
       parts.push(await renderFeed(db, block.source, t));
     } else if (block.type === 'shared') {

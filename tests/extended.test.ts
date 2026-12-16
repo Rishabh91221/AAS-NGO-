@@ -2,7 +2,7 @@
 // suppression and unsubscribe. Uses the real migrations; storage and email are fakes.
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import app from '../src/index';
-import { createTestDb, seedUser, testEnv } from './helpers';
+import { createTestDb, seedUser, testEnv, withStudioVersion } from './helpers';
 import { base32Decode, hotp } from '../src/security/totp';
 import { processCampaigns } from '../src/campaigns/process';
 import { isPdf, hasActiveContent } from '../src/api/attachments';
@@ -80,8 +80,8 @@ afterEach(() => {
 const req = (path: string, init: RequestInit = {}) => app.request(path, init, env as never);
 const jsonReq = (path: string, body: unknown, auth: Record<string, string> = {}) =>
   req(path, { method: 'POST', headers: { 'Content-Type': 'application/json', ...auth }, body: JSON.stringify(body) });
-const putReq = (path: string, body: unknown, auth: Record<string, string> = {}) =>
-  req(path, { method: 'PUT', headers: { 'Content-Type': 'application/json', ...auth }, body: JSON.stringify(body) });
+const putReq = async (path: string, body: unknown, auth: Record<string, string> = {}) =>
+  req(path, { method: 'PUT', headers: { 'Content-Type': 'application/json', ...auth }, body: JSON.stringify(await withStudioVersion(db, path, body)) });
 
 /** A signed-in session. Admins have two-factor sign-in; `n` advances so each step-up code is used once. */
 interface Sess {

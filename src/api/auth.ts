@@ -1,7 +1,7 @@
 import { Hono, type Context } from 'hono';
 import { getCookie } from 'hono/cookie';
 import type { AppEnv, Env, Role } from '../types';
-import { randomToken, sha256Hex, verifyPassword } from '../lib/crypto';
+import { hashPassword, randomToken, sha256Hex, verifyPassword } from '../lib/crypto';
 import { decryptSecret, encryptSecret } from '../lib/vault';
 import { base32Encode, generateSecret, otpauthUri, verifyTotp } from '../security/totp';
 import { verifyTurnstile } from '../security/turnstile';
@@ -27,8 +27,8 @@ import {
   SESSION_COOKIE,
 } from '../security/session';
 
-const MAX_FAILED_LOGINS = 5;
-const LOCK_SECONDS = 15 * 60;
+const LOCK_AFTER_FAILED_LOGINS = 5;
+const MAX_LOGIN_BACKOFF_SECONDS = 60;
 const CHALLENGE_TTL_SECONDS = 300;
 const MAX_CHALLENGE_ATTEMPTS = 5;
 
@@ -44,7 +44,7 @@ export const authRoutes = new Hono<AppEnv>();
 authRoutes.post('/login', async (c) => {
   const env = c.env;
   const ip = clientIp(c.req.raw);
-  const limit = await rateLimit(env.KV, 'login', ip, 20, 15 * 60);
+  const limit = await rateLimit(env, 'login', ip, 20, 15 * 60);
   if (!limit.allowed) return tooMany(c, limit.retryAfterSeconds);
 
   const body = await c.req
@@ -83,22 +83,38 @@ authRoutes.post('/login', async (c) => {
       mfa_enabled: number;
     }>();
 
-  // One generic answer for unknown users, wrong passwords, locked and suspended accounts.
+  // One generic answer for unknown users, wrong passwords and suspended accounts.
   const generic = () => c.json({ error: 'invalid_credentials' }, 401);
 
-  if (!user || user.status !== 'active') return generic();
-  if (user.locked_until && user.locked_until > now) return generic();
+  if (!user) {
+    await hashPassword(password);
+    return generic();
+  }
+  if (user.status !== 'active') {
+    await verifyPassword(password, user.password_hash);
+    return generic();
+  }
 
   const ok = await verifyPassword(password, user.password_hash);
   if (!ok) {
-    const failures = user.failed_logins + 1;
-    const lockUntil = failures >= MAX_FAILED_LOGINS ? now + LOCK_SECONDS : null;
-    await db
-      .prepare('UPDATE users SET failed_logins = ?, locked_until = ? WHERE id = ?')
-      .bind(lockUntil ? 0 : failures, lockUntil, user.id)
-      .run();
+    if (user.locked_until && user.locked_until > now) return generic();
+    const updated = await db
+      .prepare(
+        `UPDATE users
+            SET failed_logins = failed_logins + 1,
+                locked_until = CASE
+                  WHEN failed_logins + 1 >= ? THEN ? + MIN(?, 1 << MIN(6, failed_logins + 1 - ?))
+                  ELSE NULL
+                END
+          WHERE id = ?
+          RETURNING failed_logins`,
+      )
+      .bind(LOCK_AFTER_FAILED_LOGINS, now, MAX_LOGIN_BACKOFF_SECONDS, LOCK_AFTER_FAILED_LOGINS, user.id)
+      .first<{ failed_logins: number }>();
     await logAudit(db, { actorId: user.id, action: 'auth.login_failed', entity: 'user', entityId: user.id });
-    if (lockUntil) await alert(env, 'security: account locked after repeated failed sign-ins', `user ${user.id}, locked for 15 minutes`);
+    if (updated?.failed_logins === LOCK_AFTER_FAILED_LOGINS) {
+      await alert(env, 'security: progressive sign-in delay enabled', `user ${user.id}, maximum delay ${MAX_LOGIN_BACKOFF_SECONDS} seconds`);
+    }
     return generic();
   }
   await db.prepare('UPDATE users SET failed_logins = 0, locked_until = NULL WHERE id = ?').bind(user.id).run();

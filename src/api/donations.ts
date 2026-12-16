@@ -24,7 +24,7 @@ export function createDonationRoutes(
   routes.post('/orders', async (c) => {
     const env = c.env;
     const ip = clientIp(c.req.raw);
-    const limit = await rateLimit(env.KV, 'donate', ip, 10, 10 * 60);
+    const limit = await rateLimit(env, 'donate', ip, 10, 10 * 60);
     if (!limit.allowed) return c.json({ error: 'rate_limited' }, 429, { 'Retry-After': String(limit.retryAfterSeconds) });
 
     const body = await c.req.json<Record<string, unknown>>().catch(() => null);

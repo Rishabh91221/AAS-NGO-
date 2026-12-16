@@ -54,7 +54,7 @@ publicAnalyticsRoutes.post('/view', async (c) => {
   if (!origin || origin !== expectedOrigin) return c.json({ error: 'invalid_origin' }, 403);
   // Temporary, hashed-IP throttling prevents trivial counter inflation without retaining visitor identifiers.
   const ipHash = await sha256Hex(`aas-analytics-v1:${clientIp(c.req.raw)}`);
-  const limit = await rateLimit(c.env.KV, 'public-analytics-view', ipHash, 60, 300);
+  const limit = await rateLimit(c.env, 'public-analytics-view', ipHash, 60, 300);
   if (!limit.allowed) return c.json({ error: 'rate_limited' }, 429, { 'Retry-After': String(limit.retryAfterSeconds) });
   const length = Number(c.req.header('Content-Length') ?? 0);
   if (length > 1024) return c.json({ error: 'payload_too_large' }, 413);

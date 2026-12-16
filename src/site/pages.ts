@@ -19,9 +19,12 @@ import { randomToken } from '../lib/crypto';
 import { logAudit } from '../audit';
 import { fill } from './copy';
 import { renderPublicEntry } from './entries';
+import { listVariants, mediaSrcSet } from '../media/variants';
 
 type Bindings = { Bindings: Env };
 export const sitePages = new Hono<Bindings>();
+
+sitePages.get('/', (c) => c.redirect('/s/en', 301));
 
 const pick2 = (lang: Lang, en: string | null, hi: string | null): string => (lang === 'hi' && hi ? hi : en ?? '');
 const fmtDate = (unix: number, lang: Lang) =>
@@ -456,14 +459,14 @@ async function formPage(c: Context<Bindings>, form: 'join' | 'contact' | 'suppor
  * so the caller can fall back (the homepage uses this first, then its built-in version).
  */
 /** Shared page header: one visual pattern for every public page. */
-function pageHero(title: string, lead = '', eyebrow = '', image?: { id: string; alt: string }): string {
+function pageHero(title: string, lead = '', eyebrow = '', image?: { id: string; alt: string; srcSet?: string }): string {
   const photo = image
-    ? `<img class="page-hero__image" src="/media/${escapeHtml(image.id)}" alt="${escapeHtml(image.alt)}" loading="eager" decoding="async" sizes="(max-width: 768px) 100vw, 1200px">`
+    ? `<img class="page-hero__image" src="/media/${escapeHtml(image.id)}"${image.srcSet ? ` srcset="${escapeHtml(image.srcSet)}"` : ''} alt="${escapeHtml(image.alt)}" loading="eager" decoding="async" sizes="(max-width: 768px) 100vw, 1200px">`
     : '';
   return `<header class="page-hero${image ? ' page-hero--image' : ''}">${photo}<div class="wrap page-hero__inner">${eyebrow ? `<p class="eyebrow">${escapeHtml(eyebrow)}</p>` : ''}<h1>${escapeHtml(title)}</h1>${lead ? `<p class="lead">${escapeHtml(lead)}</p>` : ''}</div></header>`;
 }
 
-async function cmsContent(c: Context<Bindings>, lang: Lang, slug: string): Promise<{ title: string; template: string; content: string; hero?: { id: string; alt: string }; seoTitle: string | null; seoDescription: string | null; seoImageId: string | null } | null> {
+async function cmsContent(c: Context<Bindings>, lang: Lang, slug: string): Promise<{ title: string; template: string; content: string; hero?: { id: string; alt: string; srcSet?: string }; seoTitle: string | null; seoDescription: string | null; seoImageId: string | null } | null> {
   const page = await c.env.DB
     .prepare(
       `SELECT p.published_title AS title, p.published_body AS body, p.published_blocks AS blocks,
@@ -482,7 +485,13 @@ async function cmsContent(c: Context<Bindings>, lang: Lang, slug: string): Promi
   const content = blocks
     ? await renderPageBlocks(c.env.DB, blocks, t, lang)
     : paragraphs(page.body);
-  const hero = page.hero_id ? { id: page.hero_id, alt: pick2(lang, page.hero_en ?? '', page.hero_hi) } : undefined;
+  const hero = page.hero_id
+    ? {
+        id: page.hero_id,
+        alt: pick2(lang, page.hero_en ?? '', page.hero_hi),
+        srcSet: mediaSrcSet({ PUBLIC_BASE_URL: '' }, page.hero_id, await listVariants(c.env.DB, page.hero_id)),
+      }
+    : undefined;
   return { title: page.title, template: page.template, content, hero, seoTitle: page.seo_title, seoDescription: page.seo_description, seoImageId: page.seo_image_id };
 }
 
@@ -495,7 +504,7 @@ function seoHead(env: Env, title: string, description: string | null, imageId: s
 }
 
 /** Templates set the frame only. Landing pages have no visible title; their sections carry the content. */
-export function cmsFrame(title: string, template: string, content: string, hero?: { id: string; alt: string }): string {
+export function cmsFrame(title: string, template: string, content: string, hero?: { id: string; alt: string; srcSet?: string }): string {
   const safe = escapeHtml(title);
   if (template === 'landing') return `<div class="landing"><h1 class="sr-only">${safe}</h1>${content}</div>`;
   return `${pageHero(title, '', '', hero)}<article class="wrap article article--editorial${template === 'narrow' ? ' narrow' : ''}">${content}</article>`;
@@ -650,7 +659,7 @@ sitePages.post('/s/forms/:form', async (c) => {
     return c.redirect(`${back}?error=${reason}`, 303);
   };
   const ip = clientIp(c.req.raw);
-  const limit = await rateLimit(env.KV, `form-${form}`, ip, 8, 10 * 60);
+  const limit = await rateLimit(env, `form-${form}`, ip, 8, 10 * 60);
   if (!limit.allowed) return c.redirect(`${back}?error=rate_limited`, 303);
 
   const { cfg } = await siteFor(env, lang);
@@ -702,7 +711,7 @@ sitePages.post('/s/forms/:form', async (c) => {
 // Verification of issued documents: public, rate limited, shows no more than needed.
 sitePages.get('/verify/:code', async (c) => {
   const ip = clientIp(c.req.raw);
-  const limit = await rateLimit(c.env.KV, 'verify', ip, 60, 10 * 60);
+  const limit = await rateLimit(c.env, 'verify', ip, 60, 10 * 60);
   if (!limit.allowed) return c.text('Too many requests', 429);
 
   const code = c.req.param('code');

@@ -27,6 +27,7 @@ interface PageDetail {
   seo_description: string | null;
   seo_image_media_id: string | null;
   review_status: string;
+  content_version: number;
   published_at?: number | null;
   archived_at?: number | null;
 }
@@ -36,6 +37,15 @@ interface Revision {
   title: string;
   created_at: number;
   created_by: string | null;
+}
+
+interface RevisionPreview {
+  id: string;
+  title: string;
+  body: string;
+  draft_blocks: string | null;
+  template: string | null;
+  created_at: number;
 }
 
 const SEO_TITLE_MAX = 70;
@@ -141,6 +151,7 @@ export function PageEditor({ pages }: { pages: PageOption[] }) {
   const seoTitleLength = (watch('seoTitle') ?? '').length;
   const seoDescriptionLength = (watch('seoDescription') ?? '').length;
   const [revisions, setRevisions] = useState<Revision[]>([]);
+  const [revisionPreview, setRevisionPreview] = useState<RevisionPreview | null>(null);
   const [media, setMedia] = useState<MediaOption[]>([]);
   const [message, setMessage] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -159,6 +170,7 @@ export function PageEditor({ pages }: { pages: PageOption[] }) {
     setError(null);
     setDetail(null);
     setRevisions([]);
+    setRevisionPreview(null);
     if (!id) return;
     try {
       const [p, r] = await Promise.all([
@@ -206,6 +218,7 @@ export function PageEditor({ pages }: { pages: PageOption[] }) {
           seoTitle: values.seoTitle,
           seoDescription: values.seoDescription,
           seoImageMediaId: values.seoImageMediaId || null,
+          expectedVersion: detail.content_version,
         }),
       'Draft saved. Send it for review when it is ready.',
     );
@@ -214,7 +227,21 @@ export function PageEditor({ pages }: { pages: PageOption[] }) {
   async function restore(rev: Revision) {
     if (!detail) return;
     if (!await confirmDialog(`Restore "${rev.title}" as the draft? The current draft is kept in the history.`)) return;
-    void run(() => api.post(`/api/cms/pages/${detail.id}/restore/${rev.id}`), 'Restored to the draft.');
+    void run(
+      () => api.post(`/api/cms/pages/${detail.id}/restore/${rev.id}`, { expectedVersion: detail.content_version }),
+      'Restored to the draft.',
+    );
+  }
+
+  async function compareRevision(rev: Revision) {
+    if (!detail) return;
+    setError(null);
+    try {
+      const result = await api.get<{ revision: RevisionPreview }>(`/api/cms/pages/${detail.id}/revisions/${rev.id}`);
+      setRevisionPreview(result.revision);
+    } catch (err) {
+      setError(messageFor(err));
+    }
   }
 
   function createCounterpart() {
@@ -369,12 +396,35 @@ export function PageEditor({ pages }: { pages: PageOption[] }) {
                   <span>
                     {r.title} <span className="muted">· {when(r.created_at)}</span>
                   </span>
+                  <button type="button" className="ghost small" onClick={() => void compareRevision(r)} disabled={busy}>
+                    Compare
+                  </button>
                   <button type="button" className="ghost small" onClick={() => restore(r)} disabled={busy}>
                     Restore
                   </button>
                 </li>
               ))}
             </ul>
+          )}
+          {revisionPreview && (
+            <section className="revision-comparison" aria-labelledby="revision-comparison-heading" aria-live="polite">
+              <div className="row">
+                <h4 id="revision-comparison-heading">Revision comparison · {when(revisionPreview.created_at)}</h4>
+                <button type="button" className="ghost small" onClick={() => setRevisionPreview(null)}>Close</button>
+              </div>
+              <div className="revision-comparison__columns">
+                <article>
+                  <h5>Saved revision</h5>
+                  <strong>{revisionPreview.title}</strong>
+                  <pre>{revisionPreview.body}</pre>
+                </article>
+                <article>
+                  <h5>Current draft</h5>
+                  <strong>{detail.title}</strong>
+                  <pre>{detail.draft_body}</pre>
+                </article>
+              </div>
+            </section>
           )}
         </>
       )}

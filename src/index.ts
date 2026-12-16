@@ -35,6 +35,8 @@ import { analyticsRoutes, publicAnalyticsRoutes } from './api/analytics';
 import { previewAdminRoutes, publicPreviewRoutes } from './api/preview';
 import { findRedirect, RESERVED_PATH } from './site/redirects';
 
+export { RateLimitDO } from './security/rate-limit-do';
+
 const app = new Hono<AppEnv>();
 
 app.use('*', securityHeaders);

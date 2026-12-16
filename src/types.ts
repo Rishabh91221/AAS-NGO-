@@ -3,6 +3,8 @@ export interface Env {
   ASSETS: Fetcher;
   /** Short-lived state: rate-limit counters and login challenges. */
   KV: KVNamespace;
+  /** Strongly consistent, free-tier rate limiter used for public and authentication endpoints. */
+  RATE_LIMITER?: DurableObjectNamespace;
   /** Public media (published photos). Served through the Worker only when consent is recorded. */
   MEDIA: R2Bucket;
   /** Private storage for issued PDFs. Never served directly; signed or streamed by the Worker. */
@@ -34,9 +36,7 @@ export interface Env {
   MAIL_FROM?: string;
   CASHFREE_CLIENT_SECRET?: string;
   MFA_ENCRYPTION_KEY?: string;
-  /** VirusTotal API key used by src/security/scan.ts (free tier: 4 req/min, 500/day, 32 MB). */
-  VIRUSTOTAL_API_KEY?: string;
-  /** Legacy ClamAV scanner endpoint. No longer required when VIRUSTOTAL_API_KEY is set. */
+  /** Organisation-controlled ClamAV scanner; uploads fail closed if either value is missing. */
   SCANNER_URL?: string;
   SCANNER_TOKEN?: string;
 }

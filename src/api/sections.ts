@@ -26,12 +26,14 @@ interface SectionRow {
   review_status: 'draft' | 'submitted' | 'approved';
   review_note: string | null;
   updated_at: number;
+  content_version: number;
 }
 
 const readSection = (db: D1Database, id: string) =>
   db
     .prepare(
-      `SELECT id, name, lang, draft_blocks, published_blocks, published_at, review_status, review_note, updated_at
+      `SELECT id, name, lang, draft_blocks, published_blocks, published_at, review_status, review_note, updated_at,
+              content_version
          FROM saved_sections WHERE id = ?`,
     )
     .bind(id)
@@ -92,6 +94,7 @@ sectionRoutes.get('/:id', requirePermission('cms.read'), async (c) => {
       reviewNote: row.review_note,
       published: row.published_at !== null,
       publishedAt: row.published_at,
+      contentVersion: row.content_version,
     },
   });
 });
@@ -121,7 +124,11 @@ sectionRoutes.post('/', requirePermission('cms.write'), async (c) => {
 
 sectionRoutes.put('/:id', requirePermission('cms.write'), async (c) => {
   const id = c.req.param('id');
-  const body = (await c.req.json().catch(() => null)) as { name?: unknown; blocks?: unknown } | null;
+  const body = (await c.req.json().catch(() => null)) as { name?: unknown; blocks?: unknown; expectedVersion?: unknown } | null;
+  if (typeof body?.expectedVersion !== 'number' || !Number.isSafeInteger(body.expectedVersion) || body.expectedVersion < 0) {
+    return c.json({ error: 'invalid_version' }, 400);
+  }
+  const expectedVersion = body.expectedVersion;
   const name = body?.name === undefined ? null : typeof body.name === 'string' ? body.name.trim() : '';
   if (name !== null && (!name || name.length > NAME_MAX)) return c.json({ error: 'invalid_section' }, 400);
   const blocks = validateBlocks(body?.blocks, { allowShared: false });
@@ -130,19 +137,23 @@ sectionRoutes.put('/:id', requirePermission('cms.write'), async (c) => {
   if (!await validateSectionMedia(c.env.DB, blocks.blocks)) return c.json({ error: 'invalid_media' }, 400);
 
   const user = c.get('user');
+  const current = await readSection(c.env.DB, id);
+  if (!current) return c.json({ error: 'not_found' }, 404);
+  if (current.content_version !== expectedVersion) return c.json({ error: 'edit_conflict' }, 409);
   // Any edit returns the section to draft. The published version stays live until a new approval.
   const result = await c.env.DB
     .prepare(
-      `UPDATE saved_sections SET draft_blocks = ?, name = COALESCE(?, name), review_status = 'draft',
+      `UPDATE saved_sections SET draft_blocks = ?, name = COALESCE(?, name), content_version = content_version + 1,
+              review_status = 'draft',
               submitted_by = NULL, reviewed_by = NULL, review_note = NULL, updated_at = unixepoch(), updated_by = ?
-        WHERE id = ?`,
+        WHERE id = ? AND content_version = ?`,
     )
-    .bind(JSON.stringify(blocks.blocks), name, user.id, id)
+    .bind(JSON.stringify(blocks.blocks), name, user.id, id, expectedVersion)
     .run();
-  if (!result.meta.changes) return c.json({ error: 'not_found' }, 404);
+  if (!result.meta.changes) return c.json({ error: 'edit_conflict' }, 409);
   await syncMediaUsage(c.env.DB, 'section', id, 'draft-studio', mediaReferences(blocks.blocks));
   await logAudit(c.env.DB, { actorId: user.id, action: 'section.save', entity: 'section', entityId: id });
-  return c.json({ ok: true });
+  return c.json({ ok: true, contentVersion: expectedVersion + 1 });
 });
 
 sectionRoutes.post('/:id/submit', requirePermission('cms.write'), async (c) => {

@@ -3,7 +3,7 @@ import { Hono } from 'hono';
 import type { AppEnv } from '../types';
 import { randomToken } from '../lib/crypto';
 import { escapeHtml, isValidLang, isValidSlug } from '../lib/escape';
-import { parseStoredBlocks } from '../studio/blocks';
+import { mediaReferences, parseStoredBlocks } from '../studio/blocks';
 import { renderPageBlocks } from '../studio/render';
 import { layout } from '../site/layout';
 import { copyOf, loadPublishedConfig } from '../site/config';
@@ -106,6 +106,10 @@ cmsRoutes.post('/pages', requirePermission('cms.write'), async (c) => {
 cmsRoutes.put('/pages/:id', requirePermission('cms.write'), async (c) => {
   const id = c.req.param('id');
   const raw = (await c.req.raw.clone().json().catch(() => ({}))) as Record<string, unknown>;
+  if (typeof raw.expectedVersion !== 'number' || !Number.isSafeInteger(raw.expectedVersion) || raw.expectedVersion < 0) {
+    return c.json({ error: 'invalid_version' }, 400);
+  }
+  const expectedVersion = raw.expectedVersion;
   const seo = await parseSeo(c.env.DB, raw);
   if (!seo.ok) return c.json({ error: seo.error }, 400);
   const input = await readPageInput(c.req.raw, { requireSlug: false });
@@ -114,29 +118,34 @@ cmsRoutes.put('/pages/:id', requirePermission('cms.write'), async (c) => {
   const user = c.get('user');
   // Save the previous draft as a revision before overwriting it.
   const current = await c.env.DB
-    .prepare('SELECT title, draft_body FROM pages WHERE id = ?')
+    .prepare('SELECT title, draft_body, draft_blocks, template, content_version FROM pages WHERE id = ?')
     .bind(id)
-    .first<{ title: string; draft_body: string }>();
+    .first<{ title: string; draft_body: string; draft_blocks: string | null; template: string; content_version: number }>();
   if (!current) return c.json({ error: 'not_found' }, 404);
+  if (current.content_version !== expectedVersion) return c.json({ error: 'edit_conflict' }, 409);
 
-  await c.env.DB.batch([
+  const saved = await c.env.DB.batch([
     c.env.DB
-      .prepare('INSERT INTO page_revisions (id, page_id, title, body, created_by) VALUES (?, ?, ?, ?, ?)')
-      .bind(randomToken(12), id, current.title, current.draft_body, user.id),
+      .prepare(
+        'INSERT INTO page_revisions (id, page_id, title, body, created_by, draft_blocks, template) VALUES (?, ?, ?, ?, ?, ?, ?)',
+      )
+      .bind(randomToken(12), id, current.title, current.draft_body, user.id, current.draft_blocks, current.template),
     c.env.DB
       // Any edit after review returns the page to draft: the approver must review the new text.
       .prepare(
         `UPDATE pages SET title = ?, draft_body = ?, draft_blocks = NULL, seo_title = ?, seo_description = ?, seo_image_media_id = ?,
+                content_version = content_version + 1,
                 updated_at = unixepoch(), updated_by = ?,
                 review_status = 'draft', submitted_by = NULL, publish_at = NULL
-          WHERE id = ?`,
+          WHERE id = ? AND content_version = ?`,
       )
-      .bind(input.title, input.body, seo.value.title, seo.value.description, seo.value.imageId, user.id, id),
+      .bind(input.title, input.body, seo.value.title, seo.value.description, seo.value.imageId, user.id, id, expectedVersion),
   ]);
+  if (!saved[1]?.meta.changes) return c.json({ error: 'edit_conflict' }, 409);
   await syncMediaUsage(c.env.DB, 'page', id, 'draft-seo', seo.value.imageId ? [{ mediaId: seo.value.imageId, fieldKey: 'image' }] : []);
   await syncMediaUsage(c.env.DB, 'page', id, 'draft-studio', []);
   await logAudit(c.env.DB, { actorId: user.id, action: 'page.save_draft', entity: 'page', entityId: id });
-  return c.json({ ok: true });
+  return c.json({ ok: true, contentVersion: expectedVersion + 1 });
 });
 
 /** Sets or clears the hero photo on a page. A page in review goes back to draft, like any other change. */
@@ -167,31 +176,45 @@ cmsRoutes.put('/pages/:id/hero', requirePermission('cms.write'), async (c) => {
 cmsRoutes.post('/pages/:id/restore/:revId', requirePermission('cms.write'), async (c) => {
   const id = c.req.param('id');
   const user = c.get('user');
+  const body = await c.req.json<{ expectedVersion?: unknown }>().catch(() => null);
+  if (typeof body?.expectedVersion !== 'number' || !Number.isSafeInteger(body.expectedVersion) || body.expectedVersion < 0) {
+    return c.json({ error: 'invalid_version' }, 400);
+  }
+  const expectedVersion = body.expectedVersion;
   const rev = await c.env.DB
-    .prepare('SELECT title, body FROM page_revisions WHERE id = ? AND page_id = ?')
+    .prepare('SELECT title, body, draft_blocks, template FROM page_revisions WHERE id = ? AND page_id = ?')
     .bind(c.req.param('revId'), id)
-    .first<{ title: string; body: string }>();
+    .first<{ title: string; body: string; draft_blocks: string | null; template: string | null }>();
   if (!rev) return c.json({ error: 'not_found' }, 404);
   const current = await c.env.DB
-    .prepare('SELECT title, draft_body FROM pages WHERE id = ?')
+    .prepare('SELECT title, draft_body, draft_blocks, template, content_version FROM pages WHERE id = ?')
     .bind(id)
-    .first<{ title: string; draft_body: string }>();
+    .first<{ title: string; draft_body: string; draft_blocks: string | null; template: string; content_version: number }>();
   if (!current) return c.json({ error: 'not_found' }, 404);
-  await c.env.DB.batch([
-    c.env.DB
-      .prepare('INSERT INTO page_revisions (id, page_id, title, body, created_by) VALUES (?, ?, ?, ?, ?)')
-      .bind(randomToken(12), id, current.title, current.draft_body, user.id),
+  if (current.content_version !== expectedVersion) return c.json({ error: 'edit_conflict' }, 409);
+  const restoredBlocks = parseStoredBlocks(rev.draft_blocks);
+  const template = restoredBlocks && ['article', 'landing', 'narrow'].includes(rev.template ?? '')
+    ? rev.template
+    : current.template;
+  const saved = await c.env.DB.batch([
     c.env.DB
       .prepare(
-        `UPDATE pages SET title = ?, draft_body = ?, draft_blocks = NULL, updated_at = unixepoch(), updated_by = ?,
-                review_status = 'draft', submitted_by = NULL, publish_at = NULL
-          WHERE id = ?`,
+        'INSERT INTO page_revisions (id, page_id, title, body, created_by, draft_blocks, template) VALUES (?, ?, ?, ?, ?, ?, ?)',
       )
-      .bind(rev.title, rev.body, user.id, id),
+      .bind(randomToken(12), id, current.title, current.draft_body, user.id, current.draft_blocks, current.template),
+    c.env.DB
+      .prepare(
+        `UPDATE pages SET title = ?, draft_body = ?, draft_blocks = ?, template = ?, content_version = content_version + 1,
+                updated_at = unixepoch(), updated_by = ?,
+                review_status = 'draft', submitted_by = NULL, publish_at = NULL
+          WHERE id = ? AND content_version = ?`,
+      )
+      .bind(rev.title, rev.body, restoredBlocks ? rev.draft_blocks : null, template, user.id, id, expectedVersion),
   ]);
-  await syncMediaUsage(c.env.DB, 'page', id, 'draft-studio', []);
+  if (!saved[1]?.meta.changes) return c.json({ error: 'edit_conflict' }, 409);
+  await syncMediaUsage(c.env.DB, 'page', id, 'draft-studio', restoredBlocks ? mediaReferences(restoredBlocks) : []);
   await logAudit(c.env.DB, { actorId: user.id, action: 'page.restore', entity: 'page', entityId: id });
-  return c.json({ ok: true });
+  return c.json({ ok: true, contentVersion: expectedVersion + 1 });
 });
 
 /** Draft preview for editors. Shows the draft as visitors would see it, and is never indexed. */
@@ -413,6 +436,15 @@ cmsRoutes.get('/pages/:id/revisions', requirePermission('cms.read'), async (c) =
     .bind(c.req.param('id'))
     .all();
   return c.json({ revisions: rows.results });
+});
+
+cmsRoutes.get('/pages/:id/revisions/:revId', requirePermission('cms.read'), async (c) => {
+  const revision = await c.env.DB
+    .prepare('SELECT id, title, body, draft_blocks, template, created_at, created_by FROM page_revisions WHERE page_id = ? AND id = ?')
+    .bind(c.req.param('id'), c.req.param('revId'))
+    .first();
+  if (!revision) return c.json({ error: 'not_found' }, 404);
+  return c.json({ revision });
 });
 
 async function readPageInput(

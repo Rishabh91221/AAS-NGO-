@@ -2,7 +2,7 @@
 // the section submitted and approved with a step-up code, the page published, and the public page checked.
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import app from '../src/index';
-import { createTestDb, seedUser, testEnv } from './helpers';
+import { createTestDb, seedUser, testEnv, withStudioVersion } from './helpers';
 import { base32Decode, hotp } from '../src/security/totp';
 
 const PASSWORD = 'a-long-test-passphrase-1';
@@ -24,8 +24,8 @@ afterEach(() => vi.useRealTimers());
 const req = (path: string, init: RequestInit = {}) => app.request(path, init, env as never);
 const jsonReq = (path: string, body: unknown, extra: Record<string, string> = {}) =>
   req(path, { method: 'POST', headers: { 'Content-Type': 'application/json', ...extra }, body: JSON.stringify(body) });
-const putJson = (path: string, body: unknown, auth: Record<string, string>) =>
-  req(path, { method: 'PUT', headers: { 'Content-Type': 'application/json', ...auth }, body: JSON.stringify(body) });
+const putJson = async (path: string, body: unknown, auth: Record<string, string>) =>
+  req(path, { method: 'PUT', headers: { 'Content-Type': 'application/json', ...auth }, body: JSON.stringify(await withStudioVersion(db, path, body)) });
 
 interface Session {
   auth: Record<string, string>;
@@ -90,6 +90,44 @@ describe('phase 2 end to end: landing page with a saved section', () => {
     expect(placed.status).toBe(200);
     return pageId;
   }
+
+  it('rejects stale Studio saves for pages and saved sections without overwriting the newer draft', async () => {
+    const editor = await plainSession('editor@aas.test');
+    const created = await jsonReq('/api/cms/pages', { slug: 'version-check', lang: 'en', title: 'Version check', body: 'Draft' }, editor.auth);
+    const pageId = ((await created.json()) as { id: string }).id;
+    const pagePath = `/api/studio/pages/${pageId}/blocks`;
+    const pageDetail = await req(`/api/studio/pages/${pageId}`, { headers: editor.auth });
+    const pageVersion = ((await pageDetail.json()) as { page: { content_version: number } }).page.content_version;
+    const currentPage = [{ type: 'heading', level: 2, text: 'Current page draft' }];
+    expect((await putJson(pagePath, { blocks: currentPage, expectedVersion: pageVersion }, editor.auth)).status).toBe(200);
+    const stalePage = await putJson(pagePath, {
+      blocks: [{ type: 'heading', level: 2, text: 'Stale page draft' }],
+      expectedVersion: pageVersion,
+    }, editor.auth);
+    expect(stalePage.status).toBe(409);
+    expect(((await stalePage.json()) as { error: string }).error).toBe('edit_conflict');
+    const pageRow = await db.prepare('SELECT draft_blocks FROM pages WHERE id = ?').bind(pageId).first<{ draft_blocks: string }>();
+    expect(pageRow?.draft_blocks).toContain('Current page draft');
+
+    const sectionCreated = await jsonReq('/api/sections', {
+      name: 'Version check section',
+      lang: 'en',
+      blocks: currentPage,
+    }, editor.auth);
+    const sectionId = ((await sectionCreated.json()) as { id: string }).id;
+    const sectionPath = `/api/sections/${sectionId}`;
+    const sectionDetail = await req(sectionPath, { headers: editor.auth });
+    const sectionVersion = ((await sectionDetail.json()) as { section: { contentVersion: number } }).section.contentVersion;
+    expect((await putJson(sectionPath, { blocks: currentPage, expectedVersion: sectionVersion }, editor.auth)).status).toBe(200);
+    const staleSection = await putJson(sectionPath, {
+      blocks: [{ type: 'heading', level: 2, text: 'Stale section draft' }],
+      expectedVersion: sectionVersion,
+    }, editor.auth);
+    expect(staleSection.status).toBe(409);
+    expect(((await staleSection.json()) as { error: string }).error).toBe('edit_conflict');
+    const sectionRow = await db.prepare('SELECT draft_blocks FROM saved_sections WHERE id = ?').bind(sectionId).first<{ draft_blocks: string }>();
+    expect(sectionRow?.draft_blocks).toContain('Current page draft');
+  });
 
   it('builds, approves with a code, publishes, and shows the approved section on the public page', async () => {
     const editor = await plainSession('editor@aas.test');

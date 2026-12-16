@@ -2,7 +2,7 @@
 // and document approvals. Uses the real migrations, so triggers and constraints apply.
 import { beforeEach, describe, expect, it } from 'vitest';
 import app from '../src/index';
-import { createTestDb, seedUser, testEnv } from './helpers';
+import { createTestDb, seedUser, testEnv, withStudioVersion } from './helpers';
 import { base32Decode, hotp } from '../src/security/totp';
 import { hasPermission } from '../src/security/rbac';
 import { isSafeHref, renderBlocks, validateBlocks } from '../src/studio/blocks';
@@ -26,8 +26,8 @@ beforeEach(async () => {
 const req = (path: string, init: RequestInit = {}) => app.request(path, init, env as never);
 const jsonReq = (path: string, body: unknown, extra: Record<string, string> = {}) =>
   req(path, { method: 'POST', headers: { 'Content-Type': 'application/json', ...extra }, body: JSON.stringify(body) });
-const putReq = (path: string, body: unknown, extra: Record<string, string> = {}) =>
-  req(path, { method: 'PUT', headers: { 'Content-Type': 'application/json', ...extra }, body: JSON.stringify(body) });
+const putReq = async (path: string, body: unknown, extra: Record<string, string> = {}) =>
+  req(path, { method: 'PUT', headers: { 'Content-Type': 'application/json', ...extra }, body: JSON.stringify(await withStudioVersion(db, path, body)) });
 
 /** An administrator with two-factor sign-in, not yet stepped up. */
 async function adminSession(email: string) {

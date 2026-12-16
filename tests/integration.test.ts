@@ -99,6 +99,32 @@ describe('authentication and two-factor login', () => {
     expect(await wrong.text()).toBe(await unknown.text());
   });
 
+  it('uses a bounded progressive delay without locking out a user with the right password', async () => {
+    for (let attempt = 0; attempt < 5; attempt++) {
+      const wrong = await jsonReq('/api/auth/login', { email: 'admin@aas.test', password: 'wrong-password', turnstileToken: 'x' });
+      expect(wrong.status).toBe(401);
+    }
+
+    const now = Math.floor(Date.now() / 1000);
+    const failed = await db
+      .prepare('SELECT failed_logins, locked_until FROM users WHERE email = ?')
+      .bind('admin@aas.test')
+      .first<{ failed_logins: number; locked_until: number | null }>();
+    expect(failed?.failed_logins).toBe(5);
+    expect(failed?.locked_until).toBeGreaterThanOrEqual(now - 1);
+    expect(failed?.locked_until).toBeLessThanOrEqual(now + 60);
+
+    const correct = await jsonReq('/api/auth/login', { email: 'admin@aas.test', password: PASSWORD, turnstileToken: 'x' });
+    expect(correct.status).toBe(200);
+    expect((await correct.json() as { mfaEnrollmentRequired?: boolean }).mfaEnrollmentRequired).toBe(true);
+
+    const reset = await db
+      .prepare('SELECT failed_logins, locked_until FROM users WHERE email = ?')
+      .bind('admin@aas.test')
+      .first<{ failed_logins: number; locked_until: number | null }>();
+    expect(reset).toEqual({ failed_logins: 0, locked_until: null });
+  });
+
   it('rejects login when Turnstile is not configured for production', async () => {
     env = { ...env, ENVIRONMENT: 'production', TURNSTILE_BYPASS: undefined, TURNSTILE_SECRET_KEY: undefined };
     const res = await jsonReq('/api/auth/login', { email: 'admin@aas.test', password: PASSWORD, turnstileToken: 'x' });

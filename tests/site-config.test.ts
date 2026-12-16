@@ -1,4 +1,4 @@
-import { describe, it, expect } from 'vitest';
+import { afterEach, describe, it, expect, vi } from 'vitest';
 import { layout } from '../src/site/layout';
 import {
   contrastRatio,
@@ -12,6 +12,10 @@ import {
 } from '../src/site/config';
 
 const env = { ORG_NAME: 'AAS' };
+
+afterEach(() => {
+  vi.restoreAllMocks();
+});
 
 function withTheme(extra: Partial<{ id: string; light: unknown; dark: unknown; fontSans: string; radius: unknown }> = {}) {
   const base = defaultSiteConfig(env) as unknown as Record<string, unknown>;
@@ -219,9 +223,13 @@ describe('public layout reads the published configuration', () => {
       PUBLIC_BASE_URL: 'https://x.org',
     }) as never;
 
-  it('falls back to the default navigation when nothing is published', async () => {
+  it('alerts and falls back to default navigation when published settings fail validation', async () => {
+    const error = vi.spyOn(console, 'error').mockImplementation(() => {});
     const html = await layout({ env: published({}), lang: 'en', title: 'Home', path: '/', body: '' });
     expect(html).toContain('href="/s/en/events"');
+    expect(error).toHaveBeenCalledWith(
+      '[AAS] Published site settings failed validation: Default settings are being served.',
+    );
   });
 
   it('renders the published menu, announcement and escaped text', async () => {
@@ -267,4 +275,5 @@ describe('public layout reads the published configuration', () => {
     expect(html).toContain('<strong>Community Sage</strong>');
     expect(html).toContain('data-palette-ids="aas-evergreen,sunlit-classroom,quiet-teal,community-sage"');
   });
+
 });

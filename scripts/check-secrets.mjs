@@ -6,7 +6,7 @@ import { readFileSync } from 'node:fs';
 const config = readFileSync('wrangler.generated.toml', 'utf8');
 const provider = config.match(/^PAYMENT_PROVIDER = "(\w+)"/m)?.[1] ?? 'razorpay';
 
-const required = ['TURNSTILE_SECRET_KEY', 'MFA_ENCRYPTION_KEY', 'RESEND_API_KEY'];
+const required = ['TURNSTILE_SECRET_KEY', 'MFA_ENCRYPTION_KEY'];
 if (provider === 'cashfree') required.push('CASHFREE_CLIENT_ID', 'CASHFREE_CLIENT_SECRET');
 else required.push('RAZORPAY_KEY_SECRET', 'RAZORPAY_WEBHOOK_SECRET');
 if (/^SCANNER_URL = /m.test(config)) required.push('SCANNER_TOKEN');

@@ -170,6 +170,7 @@ const MESSAGES: Record<string, string> = {
   slug_taken: 'That slug is already in use.',
   slug_taken_for_language: 'That slug is already used in this language.',
   rate_limited: 'Too many attempts. Wait a few minutes.',
+  edit_conflict: 'Another editor saved a newer version. Your unsaved edits are still in this tab; copy them before reloading the latest draft.',
   invalid_code: 'That code did not work. Check your authenticator app and try again.',
   mfa_required: 'Set up two-factor sign-in on your account before doing this.',
   step_up_required: 'Confirm with your authenticator code to continue.',

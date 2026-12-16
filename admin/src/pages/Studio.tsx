@@ -48,10 +48,10 @@ interface Block {
 }
 
 interface MediaItem { id: string; mime: string; alt_text_en: string }
-interface StudioPage { id: string; title: string; slug: string; lang: string; review_status: string; review_note: string | null; template: Template; blocks: Block[] }
+interface StudioPage { id: string; title: string; slug: string; lang: string; review_status: string; review_note: string | null; template: Template; blocks: Block[]; content_version: number }
 interface PageSummary { id: string; slug: string; lang: string; title: string }
 interface SectionSummary { id: string; name: string; lang: string; reviewStatus: string; published: boolean }
-interface SectionDetail { id: string; name: string; lang: string; blocks: Block[]; reviewStatus: string; reviewNote: string | null; published: boolean }
+interface SectionDetail { id: string; name: string; lang: string; blocks: Block[]; reviewStatus: string; reviewNote: string | null; published: boolean; contentVersion: number }
 interface CurrentUser { roles: string[] }
 
 const FEEDS: Record<FeedSource, string> = {
@@ -139,6 +139,12 @@ export function Studio() {
   const dragFrom = useRef<number | null>(null);
   const [past, setPast] = useState<Block[][]>([]);
   const [future, setFuture] = useState<Block[][]>([]);
+  const blocksRef = useRef(blocks);
+  const templateRef = useRef(template);
+  const sectionNameRef = useRef(sectionName);
+  blocksRef.current = blocks;
+  templateRef.current = template;
+  sectionNameRef.current = sectionName;
   const [device, setDevice] = useState<'desktop' | 'tablet' | 'mobile'>('desktop');
   // Live preview: the server renders the UNSAVED blocks with the real public layout.
   const [liveHtml, setLiveHtml] = useState<string | null>(null);
@@ -314,20 +320,47 @@ export function Studio() {
       void save();
     }, 4000);
     return () => window.clearTimeout(timer);
-  }, [dirty, blocks, template, busy, canAutosave]);
+  }, [dirty, blocks, template, sectionName, busy, canAutosave]);
 
   async function save(): Promise<boolean> {
+    const savedBlocks = blocks;
+    const savedTemplate = template;
+    const savedSectionName = sectionName;
+    const expectedVersion = mode === 'page' ? page?.content_version : section?.contentVersion;
+    if (expectedVersion === undefined) {
+      setError('Could not confirm the current draft version. Reload this editor before saving.');
+      return false;
+    }
     setBusy(true);
     setError(null);
     try {
+      let contentVersion: number;
       if (mode === 'page') {
-        await api.put(`/api/studio/pages/${pageId}/blocks`, { blocks, template });
+        const saved = await api.put<{ contentVersion: number }>(`/api/studio/pages/${pageId}/blocks`, {
+          blocks: savedBlocks,
+          template: savedTemplate,
+          expectedVersion,
+        });
+        contentVersion = saved.contentVersion;
+        setPage((current) => current ? { ...current, content_version: contentVersion } : current);
       } else {
-        await api.put(`/api/sections/${sectionId}`, { name: sectionName, blocks });
+        const saved = await api.put<{ contentVersion: number }>(`/api/sections/${sectionId}`, {
+          name: savedSectionName,
+          blocks: savedBlocks,
+          expectedVersion,
+        });
+        contentVersion = saved.contentVersion;
+        setSection((current) => current ? { ...current, contentVersion } : current);
       }
-      setDirty(false);
-      setMessage(`Draft saved (${blocks.length} ${blocks.length === 1 ? 'block' : 'blocks'}).`);
-      return true;
+      const hasNewerEdits =
+        blocksRef.current !== savedBlocks ||
+        templateRef.current !== savedTemplate ||
+        sectionNameRef.current !== savedSectionName;
+      setDirty(hasNewerEdits);
+      setMessage(hasNewerEdits
+        ? 'Draft saved. Newer edits are still waiting to save.'
+        : `Draft saved (${savedBlocks.length} ${savedBlocks.length === 1 ? 'block' : 'blocks'}).`);
+      return !hasNewerEdits;
     } catch (err) {
       setError(messageFor(err));
       return false;

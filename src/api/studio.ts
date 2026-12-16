@@ -16,7 +16,8 @@ studioRoutes.use('*', requireSession, requireCsrf);
 studioRoutes.get('/pages/:id', requirePermission('cms.read'), async (c) => {
   const page = await c.env.DB
     .prepare(
-      `SELECT id, slug, lang, title, draft_body, draft_blocks, template, review_status, review_note, publish_at, published_at
+      `SELECT id, slug, lang, title, draft_body, draft_blocks, template, review_status, review_note, publish_at, published_at,
+              content_version
          FROM pages WHERE id = ?`,
     )
     .bind(c.req.param('id'))
@@ -31,7 +32,11 @@ studioRoutes.get('/pages/:id', requirePermission('cms.read'), async (c) => {
 
 studioRoutes.put('/pages/:id/blocks', requirePermission('cms.write'), async (c) => {
   const id = c.req.param('id');
-  const body = (await c.req.json().catch(() => null)) as { blocks?: unknown; template?: unknown } | null;
+  const body = (await c.req.json().catch(() => null)) as { blocks?: unknown; template?: unknown; expectedVersion?: unknown } | null;
+  if (typeof body?.expectedVersion !== 'number' || !Number.isSafeInteger(body.expectedVersion) || body.expectedVersion < 0) {
+    return c.json({ error: 'invalid_version' }, 400);
+  }
+  const expectedVersion = body.expectedVersion;
   const result = validateBlocks(body?.blocks);
   if (!result.ok) return c.json({ error: result.error }, 400);
 
@@ -67,10 +72,11 @@ studioRoutes.put('/pages/:id/blocks', requirePermission('cms.write'), async (c) 
 
   const user = c.get('user');
   const current = await c.env.DB
-    .prepare('SELECT title, draft_body, lang, template FROM pages WHERE id = ?')
+    .prepare('SELECT lang, template, content_version FROM pages WHERE id = ?')
     .bind(id)
-    .first<{ title: string; draft_body: string; lang: string; template: string }>();
+    .first<{ lang: string; template: string; content_version: number }>();
   if (!current) return c.json({ error: 'not_found' }, 404);
+  if (current.content_version !== expectedVersion) return c.json({ error: 'edit_conflict' }, 409);
 
   // A shared section must be approved and in the same language as the page.
   for (const block of result.blocks) {
@@ -98,18 +104,24 @@ studioRoutes.put('/pages/:id/blocks', requirePermission('cms.write'), async (c) 
   const text = [blocksToText(result.blocks), ...sharedTexts].filter(Boolean).join('\n\n');
   if (!text) return c.json({ error: 'empty_page' }, 400);
 
-  await c.env.DB.batch([
-    c.env.DB
-      .prepare('INSERT INTO page_revisions (id, page_id, title, body, created_by) VALUES (?, ?, ?, ?, ?)')
-      .bind(randomToken(12), id, current.title, current.draft_body, user.id),
+  const saved = await c.env.DB.batch([
     c.env.DB
       .prepare(
-        `UPDATE pages SET draft_blocks = ?, draft_body = ?, template = ?, updated_at = unixepoch(), updated_by = ?,
-                review_status = 'draft', submitted_by = NULL, publish_at = NULL
-          WHERE id = ?`,
+        `INSERT INTO page_revisions (id, page_id, title, body, created_by, draft_blocks, template)
+         SELECT ?, id, title, draft_body, ?, draft_blocks, template
+           FROM pages WHERE id = ? AND content_version = ?`,
       )
-      .bind(JSON.stringify(result.blocks), text, template, user.id, id),
+      .bind(randomToken(12), user.id, id, expectedVersion),
+    c.env.DB
+      .prepare(
+        `UPDATE pages SET draft_blocks = ?, draft_body = ?, template = ?, content_version = content_version + 1,
+                updated_at = unixepoch(), updated_by = ?,
+                review_status = 'draft', submitted_by = NULL, publish_at = NULL
+          WHERE id = ? AND content_version = ?`,
+      )
+      .bind(JSON.stringify(result.blocks), text, template, user.id, id, expectedVersion),
   ]);
+  if (!saved[1]?.meta.changes) return c.json({ error: 'edit_conflict' }, 409);
   await syncMediaUsage(c.env.DB, 'page', id, 'draft-studio', mediaReferences(result.blocks));
   await logAudit(c.env.DB, {
     actorId: user.id,
@@ -118,7 +130,7 @@ studioRoutes.put('/pages/:id/blocks', requirePermission('cms.write'), async (c) 
     entityId: id,
     detail: { blocks: result.blocks.length },
   });
-  return c.json({ ok: true, blocks: result.blocks.length });
+  return c.json({ ok: true, blocks: result.blocks.length, contentVersion: expectedVersion + 1 });
 });
 
 /**

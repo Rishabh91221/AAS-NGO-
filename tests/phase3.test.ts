@@ -3,7 +3,7 @@ import { beforeEach, describe, expect, it } from 'vitest';
 import app from '../src/index';
 import { createTestDb, testEnv } from './helpers';
 import { copyFor, COPY_DEFAULTS, COPY_KEYS, COPY_VARS, fill, resolveCopy } from '../src/site/copy';
-import { defaultSiteConfig, fontLinks, validateSiteConfig, type SiteConfig } from '../src/site/config';
+import { defaultSiteConfig, validateSiteConfig, type SiteConfig } from '../src/site/config';
 import { STARTING_PALETTE_DARK, STARTING_PALETTE_LIGHT } from '../src/site/config';
 
 let db: ReturnType<typeof createTestDb>;
@@ -214,48 +214,32 @@ describe('older published configurations', () => {
   });
 });
 
-describe('web fonts', () => {
-  it('loads the Google Fonts used by selectable themes, with Devanagari fallbacks', () => {
-    const cfg = defaultSiteConfig(env as never);
-    cfg.themes = {
-      active: 'main',
-      list: {
-        main: { name: 'Main', light: STARTING_PALETTE_LIGHT, dark: STARTING_PALETTE_DARK, fontSans: 'inter', fontDisplay: 'fraunces', radius: 14 },
-      },
-    };
-    const links = fontLinks(cfg);
-    expect(links).toContain('https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700&amp;family=Noto+Sans+Devanagari');
-    expect(links).toContain('family=Fraunces:wght@400;600;700');
-    expect(links).toContain('family=Noto+Serif+Devanagari');
-    expect(links).toContain('display=swap');
-  });
-
-  it('loads fonts for the selectable built-in themes before visitors choose one', () => {
-    const links = fontLinks(defaultSiteConfig(env as never));
-    expect(links).toContain('family=Manrope:wght@400;600;700');
-    expect(links).toContain('family=Playfair+Display:wght@400;600;700');
-    expect(links).toContain('family=Inter:wght@400;600;700');
-  });
-
-  it('a system-only theme needs no font request', () => {
-    const cfg = defaultSiteConfig(env as never);
-    cfg.themes = {
-      active: 'plain',
-      list: { plain: { name: 'Plain', light: STARTING_PALETTE_LIGHT, dark: STARTING_PALETTE_DARK, fontSans: 'system', fontDisplay: 'system', radius: 4 } },
-    };
-    expect(fontLinks(cfg)).toBe('');
-  });
-
-  it('public pages include fonts for every selectable theme', async () => {
+describe('privacy-preserving typography', () => {
+  it('does not request third-party fonts, and limits font CSP to the site origin', async () => {
     await publish((cfg) => {
       cfg.themes = {
         active: 'main',
         list: { main: { name: 'Main', light: STARTING_PALETTE_LIGHT, dark: STARTING_PALETTE_DARK, fontSans: 'humanist', fontDisplay: 'noto-serif', radius: 10 } },
       };
     });
-    const html = await (await req('/s/hi/events')).text();
-    expect(html).toContain('family=Noto+Sans+Devanagari:wght@400;600;700');
-    expect(html).toContain('fonts.gstatic.com');
+    const response = await req('/s/hi/events');
+    const html = await response.text();
+    expect(html).not.toMatch(/fonts\.googleapis\.com|fonts\.gstatic\.com/);
+    expect(response.headers.get('Content-Security-Policy')).toContain("style-src 'self'");
+    expect(response.headers.get('Content-Security-Policy')).toContain("font-src 'self'");
+  });
+});
+
+describe('public theme stylesheet', () => {
+  it('serves distinct worker-generated styles for each built-in palette', async () => {
+    const response = await req('/theme.css');
+    const css = await response.text();
+    expect(response.headers.get('content-type')).toContain('text/css');
+    expect(css).toContain(':root[data-palette="aas-evergreen"]');
+    expect(css).toContain(':root[data-palette="sunlit-classroom"]');
+    expect(css).toContain('--color-bg:#fff3d6');
+    expect(css).toContain(':root[data-palette="quiet-teal"]');
+    expect(css).toContain('--color-bg:#e6f3ee');
   });
 });
 

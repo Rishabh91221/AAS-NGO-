@@ -7,6 +7,7 @@ import { cmsFrame } from '../site/pages';
 import { copyOf, loadPublishedConfig } from '../site/config';
 import { renderPageBlocks } from './render';
 import type { Block, Template } from './blocks';
+import { listVariants, mediaSrcSet } from '../media/variants';
 
 export type PreviewLang = 'en' | 'hi';
 export type PreviewViewport = 'desktop' | 'tablet' | 'mobile';
@@ -31,13 +32,19 @@ export async function renderLivePreview(env: Env, input: LivePreviewInput): Prom
   const t = await loadPublishedConfig(env).then((cfg) => copyOf(cfg, input.lang));
   const content = await renderPageBlocks(env.DB, input.blocks, t, input.lang);
   const title = input.title.trim() || 'Untitled';
+  const hero = input.hero
+    ? {
+        ...input.hero,
+        srcSet: mediaSrcSet({ PUBLIC_BASE_URL: '' }, input.hero.id, await listVariants(env.DB, input.hero.id)),
+      }
+    : undefined;
   return layout({
     env,
     lang: input.lang,
     title: `[Preview] ${title}`,
     description: 'Unpublished draft preview. Not for public indexing.',
     path: `/${input.slug}`,
-    body: cmsFrame(title, input.template, content, input.hero),
+    body: cmsFrame(title, input.template, content, hero),
     extraHead: '<meta name="robots" content="noindex,nofollow,noarchive">',
   });
 }

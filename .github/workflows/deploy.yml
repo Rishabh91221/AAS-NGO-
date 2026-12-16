@@ -15,7 +15,7 @@ jobs:
   verify:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v6
       - name: Build deployer image
         run: docker build -f deploy/Dockerfile -t aas-deployer .
       - name: Type check, build and test
@@ -37,13 +37,15 @@ jobs:
       DOCUMENTS_BUCKET: ${{ vars.DOCUMENTS_BUCKET }}
       PUBLIC_BASE_URL: ${{ vars.PUBLIC_BASE_URL }}
       TURNSTILE_SITE_KEY: ${{ vars.TURNSTILE_SITE_KEY }}
+      SCANNER_URL: ${{ vars.SCANNER_URL }}
+      PAYMENT_PROVIDER: ${{ vars.PAYMENT_PROVIDER || 'cashfree' }}
       RAZORPAY_KEY_ID: ${{ vars.RAZORPAY_KEY_ID }}
       ORG_NAME: ${{ vars.ORG_NAME }}
       ORG_REG_NUMBER: ${{ vars.ORG_REG_NUMBER }}
       MAIL_FROM: ${{ vars.MAIL_FROM }}
       FIRST_DEPLOY: ${{ vars.FIRST_DEPLOY }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v6
       - name: Build deployer image
         run: docker build -f deploy/Dockerfile -t aas-deployer .
       - name: Migrate and deploy
@@ -51,7 +53,7 @@ jobs:
           docker run --rm \
             -e CLOUDFLARE_API_TOKEN -e CLOUDFLARE_ACCOUNT_ID -e DEPLOY_ENVIRONMENT -e WORKER_NAME \
             -e D1_DATABASE_NAME -e D1_DATABASE_ID -e KV_NAMESPACE_ID -e MEDIA_BUCKET -e DOCUMENTS_BUCKET \
-            -e PUBLIC_BASE_URL -e TURNSTILE_SITE_KEY -e RAZORPAY_KEY_ID -e MAIL_FROM -e ORG_NAME -e ORG_REG_NUMBER -e FIRST_DEPLOY \
+            -e PUBLIC_BASE_URL -e TURNSTILE_SITE_KEY -e SCANNER_URL -e PAYMENT_PROVIDER -e RAZORPAY_KEY_ID -e MAIL_FROM -e ORG_NAME -e ORG_REG_NUMBER -e FIRST_DEPLOY \
             aas-deployer deploy
 
   browser-tests-staging:
@@ -66,7 +68,7 @@ jobs:
       E2E_EDITOR_PASSWORD: ${{ secrets.E2E_EDITOR_PASSWORD }}
       CI: "true"
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v6
       - name: Browser tests on staging (layout, accessibility, screenshots)
         working-directory: browser-tests
         run: |
@@ -74,7 +76,7 @@ jobs:
           npx playwright test
       - name: Keep the report when a check fails
         if: failure()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v6
         with:
           name: staging-browser-report
           path: browser-tests/playwright-report
@@ -96,13 +98,15 @@ jobs:
       DOCUMENTS_BUCKET: ${{ vars.DOCUMENTS_BUCKET }}
       PUBLIC_BASE_URL: ${{ vars.PUBLIC_BASE_URL }}
       TURNSTILE_SITE_KEY: ${{ vars.TURNSTILE_SITE_KEY }}
+      SCANNER_URL: ${{ vars.SCANNER_URL }}
+      PAYMENT_PROVIDER: ${{ vars.PAYMENT_PROVIDER || 'cashfree' }}
       RAZORPAY_KEY_ID: ${{ vars.RAZORPAY_KEY_ID }}
       ORG_NAME: ${{ vars.ORG_NAME }}
       ORG_REG_NUMBER: ${{ vars.ORG_REG_NUMBER }}
       MAIL_FROM: ${{ vars.MAIL_FROM }}
       FIRST_DEPLOY: ${{ vars.FIRST_DEPLOY }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v6
       - name: Build deployer image
         run: docker build -f deploy/Dockerfile -t aas-deployer .
       - name: Migrate and deploy
@@ -110,7 +114,7 @@ jobs:
           docker run --rm \
             -e CLOUDFLARE_API_TOKEN -e CLOUDFLARE_ACCOUNT_ID -e DEPLOY_ENVIRONMENT -e WORKER_NAME \
             -e D1_DATABASE_NAME -e D1_DATABASE_ID -e KV_NAMESPACE_ID -e MEDIA_BUCKET -e DOCUMENTS_BUCKET \
-            -e PUBLIC_BASE_URL -e TURNSTILE_SITE_KEY -e RAZORPAY_KEY_ID -e MAIL_FROM -e ORG_NAME -e ORG_REG_NUMBER -e FIRST_DEPLOY \
+            -e PUBLIC_BASE_URL -e TURNSTILE_SITE_KEY -e SCANNER_URL -e PAYMENT_PROVIDER -e RAZORPAY_KEY_ID -e MAIL_FROM -e ORG_NAME -e ORG_REG_NUMBER -e FIRST_DEPLOY \
             aas-deployer deploy
 
   smoke-production:
@@ -122,7 +126,7 @@ jobs:
       BASE_URL: ${{ vars.PUBLIC_BASE_URL }}
       CI: "true"
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v6
       - name: Public screens on production (read only, no sign-in)
         working-directory: browser-tests
         run: |
@@ -130,7 +134,7 @@ jobs:
           npx playwright test --project=desktop-light --project=phone-390
       - name: Keep the report when a check fails
         if: failure()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v6
         with:
           name: production-browser-report
           path: browser-tests/playwright-report

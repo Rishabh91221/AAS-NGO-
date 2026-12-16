@@ -1,7 +1,7 @@
 import { escapeHtml } from '../lib/escape';
 import type { Env } from '../types';
 import { type Lang } from './defaults';
-import { fontLinks, loadPublishedConfig, pick, resolveHref, type SiteConfig } from './config';
+import { loadPublishedConfig, pick, resolveHref, type SiteConfig } from './config';
 
 export type { Lang } from './defaults';
 
@@ -114,7 +114,6 @@ export async function layout(o: LayoutOptions): Promise<string> {
   <link rel="alternate" hreflang="hi" href="${escapeHtml(o.env.PUBLIC_BASE_URL)}/s/hi${escapeHtml(o.path)}">
   <link rel="stylesheet" href="/site.css">
   <link rel="stylesheet" href="/theme.css">
-  ${fontLinks(site)}
   ${o.extraHead ?? ''}
 </head>
 <body>

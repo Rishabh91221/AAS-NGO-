@@ -24,6 +24,7 @@ import {
   type CopyKey,
 } from './copy';
 import type { Env } from '../types';
+import { alert } from '../lib/alerts';
 
 export type { Bilingual } from './copy';
 
@@ -55,18 +56,6 @@ export const FONT_STACKS = {
   playfair: '"Playfair Display", "Noto Serif Devanagari", Georgia, serif',
 } as const;
 export type FontKey = keyof typeof FONT_STACKS;
-
-/** Google Fonts families each choice needs, including the Devanagari fallbacks in its stack. */
-const FONT_FAMILIES: Record<FontKey, readonly string[]> = {
-  inter: ['Inter', 'Noto Sans Devanagari'],
-  system: [],
-  humanist: ['Noto Sans Devanagari'],
-  fraunces: ['Fraunces', 'Noto Serif Devanagari'],
-  georgia: ['Noto Serif Devanagari'],
-  'noto-serif': ['Noto Serif Devanagari'],
-  manrope: ['Manrope', 'Noto Sans Devanagari'],
-  playfair: ['Playfair Display', 'Noto Serif Devanagari'],
-};
 
 export interface Theme {
   name: string;
@@ -253,16 +242,16 @@ export const BUILT_IN_THEMES: Record<string, Theme> = {
   },
   'sunlit-classroom': {
     name: 'Sunlit Classroom',
-    light: { bg: '#faf8f5', surface: '#f2ede4', text: '#132238', muted: '#3d5a58', brand: '#8c4210', brandInk: '#ffffff', border: '#ded6c7', focus: '#245a48' },
-    dark: { bg: '#171918', surface: '#242320', text: '#f7f1e8', muted: '#beb8ac', brand: '#f0b35a', brandInk: '#132238', border: '#3d3a34', focus: '#f0b35a' },
+    light: { bg: '#fff3d6', surface: '#fff9ef', text: '#132238', muted: '#4c5b59', brand: '#8c4210', brandInk: '#ffffff', border: '#e8d9bd', focus: '#245a48' },
+    dark: { bg: '#211a13', surface: '#2c241b', text: '#fff5e5', muted: '#d0c2ac', brand: '#f0b35a', brandInk: '#132238', border: '#4b3b2b', focus: '#f0b35a' },
     fontSans: 'manrope',
     fontDisplay: 'fraunces',
     radius: 14,
   },
   'quiet-teal': {
     name: 'Quiet Teal',
-    light: { bg: '#f8faf9', surface: '#ebf0ee', text: '#0f2f33', muted: '#3b6368', brand: '#0f5555', brandInk: '#ffffff', border: '#d2deda', focus: '#2e8b75' },
-    dark: { bg: '#101918', surface: '#192523', text: '#f0f6f3', muted: '#b2c7c2', brand: '#79c9b6', brandInk: '#10211e', border: '#30423d', focus: '#79c9b6' },
+    light: { bg: '#e6f3ee', surface: '#f7fbf9', text: '#0f2f33', muted: '#3b6368', brand: '#0f5555', brandInk: '#ffffff', border: '#c9ded6', focus: '#2e8b75' },
+    dark: { bg: '#0b1c1b', surface: '#142523', text: '#e8f7f1', muted: '#b2c7c2', brand: '#79c9b6', brandInk: '#10211e', border: '#30423d', focus: '#79c9b6' },
     fontSans: 'inter',
     fontDisplay: 'fraunces',
     radius: 14,
@@ -518,26 +507,26 @@ export function themeCss(config: SiteConfig): string {
   return activeStyles || paletteStyles ? `<style>${activeStyles}${paletteStyles}</style>` : '';
 }
 
-/**
- * Google Fonts stylesheet for the selectable themes, Devanagari fallbacks included.
- * The family names come from a fixed table, so nothing from the stored document reaches the URL.
- */
-export function fontLinks(config: SiteConfig): string {
-  const families = [...new Set(Object.values(config.themes.list).flatMap((th) => [...FONT_FAMILIES[th.fontSans], ...FONT_FAMILIES[th.fontDisplay]]))];
-  if (families.length === 0) return '';
-  // Written as HTML: the separators are &amp; inside the attribute.
-  const query = families.map((f) => `family=${f.replace(/ /g, '+')}:wght@400;600;700`).join('&amp;');
-  return (
-    '<link rel="preconnect" href="https://fonts.googleapis.com">' +
-    '<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>' +
-    `<link rel="stylesheet" href="https://fonts.googleapis.com/css2?${query}&amp;display=swap">`
-  );
-}
-
 // ---------------------------------------------------------------- loading
 
 /** The published configuration, or the defaults if nothing has been published yet. */
-export async function loadPublishedConfig(env: Pick<Env, 'DB' | 'ORG_NAME'>): Promise<SiteConfig> {
+const configFallbackAlertTimes = new Map<'validation' | 'read', number>();
+const CONFIG_FALLBACK_ALERT_COOLDOWN_MS = 60_000;
+
+async function alertConfigFallback(
+  env: Pick<Env, 'ALERT_WEBHOOK_URL'>,
+  kind: 'validation' | 'read',
+  title: string,
+  detail: string,
+): Promise<void> {
+  const now = Date.now();
+  const previous = configFallbackAlertTimes.get(kind);
+  if (previous !== undefined && now - previous < CONFIG_FALLBACK_ALERT_COOLDOWN_MS) return;
+  configFallbackAlertTimes.set(kind, now);
+  await alert(env, title, detail);
+}
+
+export async function loadPublishedConfig(env: Pick<Env, 'DB' | 'ORG_NAME' | 'ALERT_WEBHOOK_URL'>): Promise<SiteConfig> {
   const fallback = defaultSiteConfig(env);
   try {
     const row = await env.DB
@@ -546,16 +535,15 @@ export async function loadPublishedConfig(env: Pick<Env, 'DB' | 'ORG_NAME'>): Pr
     if (!row?.published_json) return fallback;
     const result = validateSiteConfig(JSON.parse(row.published_json));
     if (result.ok) return result.config;
-    // Visitors get the defaults so the site stays up, but the owner's settings are not lost silently.
-    console.error('Published site settings failed validation; serving defaults', result.errors);
+    await alertConfigFallback(env, 'validation', 'Published site settings failed validation', 'Default settings are being served.');
     return fallback;
   } catch (err) {
-    console.error('Published site settings could not be read; serving defaults', err);
+    await alertConfigFallback(env, 'read', 'Published site settings could not be read', String(err));
     return fallback;
   }
 }
 
 /** The interface wording for a language, from the published configuration. */
-export async function loadCopy(env: Pick<Env, 'DB' | 'ORG_NAME'>, lang: Lang): Promise<Copy> {
+export async function loadCopy(env: Pick<Env, 'DB' | 'ORG_NAME' | 'ALERT_WEBHOOK_URL'>, lang: Lang): Promise<Copy> {
   return copyOf(await loadPublishedConfig(env), lang);
 }

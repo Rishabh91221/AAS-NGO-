@@ -30,6 +30,8 @@ describe('password hashing', () => {
 
   it('rejects malformed stored values', async () => {
     expect(await verifyPassword('x', 'not-a-hash')).toBe(false);
+    expect(await verifyPassword('x', 'pbkdf2$999999999$AAAAAAAAAAAAAAAAAAAAAA$AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA')).toBe(false);
+    expect(await verifyPassword('x', 'pbkdf2$100000$invalid$invalid')).toBe(false);
   });
 });
 
@@ -62,7 +64,12 @@ describe('RBAC', () => {
 });
 
 describe('site layout', () => {
-  const env = { ORG_NAME: 'AAS', ORG_REG_NUMBER: 'X-1', PUBLIC_BASE_URL: 'https://x.org' } as never;
+  const env = {
+    DB: { prepare: () => ({ first: async () => null }) },
+    ORG_NAME: 'AAS',
+    ORG_REG_NUMBER: 'X-1',
+    PUBLIC_BASE_URL: 'https://x.org',
+  } as never;
   it('escapes the title and tells the browser the language', async () => {
     const html = await layout({
       env,

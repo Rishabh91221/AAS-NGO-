@@ -8,9 +8,10 @@ Read each step fully before you run it. Steps marked **(once)** are only needed 
 
 - A Cloudflare account, with R2 enabled (Dashboard > R2 > Enable). R2 needs a payment method on file, even though the usage stays within the free allowance.
 - This repository on GitHub.
-- A Razorpay account, with test keys for staging and live keys for production.
+- An account for the payment provider selected in `PAYMENT_PROVIDER`. The checked-in configuration currently selects Cashfree.
+- A private, HTTPS ClamAV scanner service with a separate token for each environment. Uploads fail closed until it is configured.
 - A Cloudflare Turnstile site (Dashboard > Turnstile). Create one for staging and one for production.
-- A Resend account, with your sending domain verified (Resend > Domains).
+- A Resend account with a verified sending domain only if you want transactional email.
 - A domain name for the public site, for example `aas.example.org`. Staging can use a subdomain such as `staging.aas.example.org`.
 - Node.js 22 or newer on your computer, for the one-time commands below.
 
@@ -32,6 +33,10 @@ Run these from the repository folder. The first command opens a browser to sign 
     npx wrangler r2 bucket create aas-documents-private
 
 Each `d1 create` and `kv namespace create` command prints an ID. Keep a note of each one. The staging and production values must not be mixed up.
+
+The `RATE_LIMITER` binding is a SQLite-backed Durable Object declared in `wrangler.toml`; Wrangler provisions its namespace on the first deploy. Do not create a separate namespace manually. The Worker uses 16 fixed shards, one Durable Object request per rate-limited endpoint request, and cleans expired entries in the normal transaction. KV is only the development fallback.
+
+The Workers Free plan has separate request/storage quotas for Workers, D1, KV, R2 and Durable Objects. The configured limiter avoids per-visitor objects and scheduled cleanup requests, but traffic still consumes the Durable Objects request quota. Check current [Workers pricing and limits](https://developers.cloudflare.com/workers/platform/pricing/) and [Durable Objects pricing](https://developers.cloudflare.com/durable-objects/platform/pricing/) before deployment and monitor actual usage; being on a Free plan does not guarantee that a high-traffic site will stay within its limits.
 
 ## 2. Create an API token (once)
 
@@ -72,7 +77,9 @@ Add these variables to **each** environment (Environment variables, not secrets)
 | `DOCUMENTS_BUCKET` | `aas-documents-staging` | `aas-documents-private` |
 | `PUBLIC_BASE_URL` | `https://staging.aas.example.org` | `https://aas.example.org` |
 | `TURNSTILE_SITE_KEY` | the staging Turnstile key | the production Turnstile key |
-| `RAZORPAY_KEY_ID` | `rzp_test_...` | `rzp_live_...` |
+| `SCANNER_URL` | the HTTPS URL of the staging scanner | the HTTPS URL of the production scanner |
+| `PAYMENT_PROVIDER` | `cashfree` (current default) or `razorpay` | the provider approved by AAS |
+| `RAZORPAY_KEY_ID` | `rzp_test_...` (only for Razorpay) | `rzp_live_...` (only for Razorpay) |
 | `MAIL_FROM` | `AAS <no-reply@aas.example.org>` | `AAS <no-reply@aas.example.org>` |
 | `OPS_NOTIFICATION_EMAIL` | Optional organisation-controlled operations inbox | Optional organisation-controlled operations inbox |
 | `ORG_NAME` | the legal name of the organisation | the same |
@@ -99,15 +106,15 @@ The Worker needs these secrets, and they must be entered in Cloudflare, not in G
 
     npx wrangler secret put TURNSTILE_SECRET_KEY --name aas-platform-staging
     npx wrangler secret put MFA_ENCRYPTION_KEY --name aas-platform-staging
-    npx wrangler secret put RESEND_API_KEY --name aas-platform-staging
-    npx wrangler secret put RAZORPAY_KEY_SECRET --name aas-platform-staging
-    npx wrangler secret put RAZORPAY_WEBHOOK_SECRET --name aas-platform-staging
+    npx wrangler secret put SCANNER_TOKEN --name aas-platform-staging
+    npx wrangler secret put CASHFREE_CLIENT_ID --name aas-platform-staging
+    npx wrangler secret put CASHFREE_CLIENT_SECRET --name aas-platform-staging
 
 Create the `MFA_ENCRYPTION_KEY` value with this command, and use a different one for each environment:
 
     openssl rand -base64 32 | tr '+/' '-_' | tr -d '='
 
-Repeat the same commands with `--name aas-platform` for production, using the live keys. Then set `FIRST_DEPLOY` back to empty in the staging environment, so the secrets check is active again.
+For Razorpay, set `RAZORPAY_KEY_SECRET` and `RAZORPAY_WEBHOOK_SECRET` instead of the Cashfree secrets. For receipt and response emails, optionally set `RESEND_API_KEY`; without it, email is not sent but payments and receipts continue to work. Repeat the scanner and selected provider's commands with `--name aas-platform` for production, using separate production credentials. Then set `FIRST_DEPLOY` back to empty in the staging environment, so the secrets check is active again.
 
 ## 6. Create the first administrator (once per environment)
 
@@ -126,17 +133,22 @@ Dashboard > Workers & Pages > `aas-platform` (or `aas-platform-staging`) > Setti
 
 ## 8. Connect payments (once per environment)
 
-In the Razorpay dashboard, in the matching mode (test for staging, live for production), add a webhook:
+For Cashfree, add a webhook in the matching environment:
+
+- URL: `https://<your domain>/api/webhooks/payments/cashfree`
+- Configure successful and failed payment events, signed with the Cashfree client secret.
+
+For Razorpay, add a webhook in the matching mode (test for staging, live for production):
 
 - URL: `https://<your domain>/api/webhooks/payments/razorpay`
 - Events: `payment.captured` and `payment.failed`
 - Secret: the same value as `RAZORPAY_WEBHOOK_SECRET`
 
-Make one test donation on staging. Confirm it appears as paid in the admin, and that a receipt email arrives.
+Make one test donation on staging. Confirm it appears as paid in the admin. A receipt email arrives only if the optional Resend configuration is complete.
 
 ## 9. Confirm email works
 
-Resend > Domains: the domain used in `MAIL_FROM` must show as verified. The receipt in step 8 proves it. If an email does not arrive, look at the notification log in the admin.
+If email is enabled, Resend > Domains: the domain used in `MAIL_FROM` must show as verified. If an email does not arrive, look at the notification log in the admin.
 
 ## 10. Check the site is live
 

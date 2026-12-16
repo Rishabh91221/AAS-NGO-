@@ -45,8 +45,11 @@ export async function verifyPassword(password: string, stored: string): Promise<
   const parts = stored.split('$');
   if (parts.length !== 4 || parts[0] !== 'pbkdf2') return false;
   const iterations = Number(parts[1]);
+  if (!Number.isSafeInteger(iterations) || iterations !== PBKDF2_ITERATIONS) return false;
+  if (!/^[A-Za-z0-9_-]{22}$/.test(parts[2] ?? '') || !/^[A-Za-z0-9_-]{43}$/.test(parts[3] ?? '')) return false;
   const salt = fromBase64url(parts[2] ?? '');
   const expected = parts[3] ?? '';
+  if (salt.byteLength !== 16) return false;
   const key = await crypto.subtle.importKey('raw', encoder.encode(password), 'PBKDF2', false, ['deriveBits']);
   const bits = await crypto.subtle.deriveBits(
     { name: 'PBKDF2', salt, iterations, hash: 'SHA-256' },
