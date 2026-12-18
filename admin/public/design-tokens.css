@@ -1,0 +1,189 @@
+/* =========================================================
+   AAS design tokens. Single source of truth for site and admin.
+   Brand palette and typography follow the AAS Digital Platform brief.
+
+   Tier 1  Primitive   raw brand scale (--primitive-*)
+   Tier 2  Semantic    intent and context (--bg-*, --text-*, --border-*)
+   Tier 3  Component   overrides for a specific control (--button-*, --table-*)
+
+   The --color-* names are the theme layer. Themes (Site settings)
+   write them at runtime, and every semantic token below reads
+   them, so a theme restyles the whole site and admin.
+   ========================================================= */
+
+:root {
+  /* ---------- Tier 1: brand primitives ---------- */
+  --primitive-evergreen:  #123b32;   /* Evergreen, primary brand */
+  --primitive-forest:     #245a48;   /* Forest, secondary brand and focus */
+  --primitive-sage:       #8ba58c;   /* Sage, supporting tone */
+  --primitive-ivory:      #f6f3ea;   /* Ivory, page background */
+  --primitive-champagne:  #d7b982;   /* Champagne, decorative accent (not for text) */
+  --primitive-terracotta: #e5a18a;   /* Terracotta, decorative warmth and dark-mode danger */
+  --primitive-charcoal:   #252d29;   /* Charcoal, body text */
+  --primitive-white:      #ffffff;
+  --primitive-mist:       #e8ede7;   /* Mist, quiet panels */
+  --primitive-muted-ink:  #4f5a54;   /* Secondary text, AA on ivory and white */
+  --primitive-line:       #d5ddd3;   /* Borders, derived from Mist */
+  --primitive-night:      #0f1613;   /* Dark-mode background */
+  --primitive-night-2:    #17211d;   /* Dark-mode surface */
+  --primitive-night-3:    #1e2b25;   /* Dark-mode elevated surface */
+  --primitive-umber:      #7a5c24;   /* Champagne darkened for text (warnings, accent text) */
+  --primitive-clay:       #9a3f26;   /* Terracotta darkened for text (danger) */
+  --primitive-blue-600:   #1a6fd6;   /* Info, unchanged */
+  --primitive-blue-300:   #7db8ff;
+
+  /* Legacy aliases. Existing references resolve here. Do not use in new code. */
+  --primitive-neutral-0:   var(--primitive-white);
+  --primitive-neutral-50:  var(--primitive-ivory);
+  --primitive-neutral-100: var(--primitive-mist);
+  --primitive-neutral-200: var(--primitive-line);
+  --primitive-neutral-500: var(--primitive-muted-ink);
+  --primitive-neutral-800: var(--primitive-charcoal);
+  --primitive-neutral-950: var(--primitive-night);
+  --primitive-spruce-700:  var(--primitive-evergreen);
+  --primitive-spruce-300:  var(--primitive-sage);
+  --primitive-saffron-600: var(--primitive-umber);
+  --primitive-saffron-300: var(--primitive-champagne);
+  --primitive-red-700:     var(--primitive-clay);
+  --primitive-red-300:     var(--primitive-terracotta);
+
+  /* ---------- Typography ---------- */
+  /* Manrope for headings, body and data. Playfair Display for editorial headlines.
+     Devanagari fallbacks keep Hindi rendering correctly in both families. */
+  --font-sans: "Manrope", "Noto Sans Devanagari", system-ui, sans-serif;
+  --font-display: "Playfair Display", "Noto Serif Devanagari", Georgia, serif;
+  --font-mono: ui-monospace, "JetBrains Mono", "SFMono-Regular", Menlo, Consolas, monospace;
+
+  --text-xs: 0.78rem;
+  --text-sm: 0.875rem;
+  --text-base: 1rem;
+  --text-lg: 1.25rem;
+  --text-xl: 1.75rem;
+  --text-2xl: clamp(2rem, 1.4rem + 2.6vw, 3.5rem);
+
+  --space-1: 0.25rem;
+  --space-2: 0.5rem;
+  --space-3: 1rem;
+  --space-4: 1.5rem;
+  --space-5: 2.5rem;
+  --space-6: clamp(3rem, 2rem + 4vw, 6rem);
+
+  /* ---------- Layout and elevation ---------- */
+  --container-wide: 72.5rem;
+  --container-inset: 2.5rem;
+  --measure-readable: 70ch;
+  --z-skip: 110;
+  --z-header: 10;
+  --z-navigation: 15;
+  --z-sticky: 20;
+  --z-dropdown: 30;
+  --z-overlay: 50;
+  --z-dialog: 51;
+  --z-tooltip: 60;
+  --z-toast: 80;
+  --z-preview: 100;
+
+  --radius-sm: 8px;
+  --radius: 12px;
+  --radius-lg: 18px;
+
+  /* Physics: a quick, decisive ease for micro-motion, and a longer one for overlays. */
+  --ease: cubic-bezier(0.16, 1, 0.3, 1);
+  --dur-micro: 150ms;
+  --dur-overlay: 240ms;
+  --dur: var(--dur-micro);
+
+  /* ---------- Theme layer (written by Site settings) ---------- */
+  --color-bg: var(--primitive-ivory);
+  --color-surface: var(--primitive-white);
+  --color-text: var(--primitive-charcoal);
+  --color-muted: var(--primitive-muted-ink);
+  --color-brand: var(--primitive-evergreen);
+  --color-brand-ink: var(--primitive-white);
+  --color-accent: var(--primitive-umber);        /* accent used for text */
+  --color-accent-decor: var(--primitive-champagne); /* accent used for non-text decoration */
+  --color-focus: var(--primitive-forest);
+  --color-border: var(--primitive-line);
+
+  /* ---------- Tier 2: semantic ---------- */
+  --bg-canvas: var(--color-bg);
+  --bg-surface: var(--color-surface);
+  --bg-elevated: var(--color-surface);
+  --bg-hover: color-mix(in srgb, var(--color-text) 4%, transparent);
+  --bg-selected: color-mix(in srgb, var(--color-brand) 9%, var(--color-surface));
+  --bg-accent-soft: color-mix(in srgb, var(--color-accent-decor) 22%, var(--color-surface));
+  --bg-sage-soft: color-mix(in srgb, var(--primitive-sage) 18%, var(--color-surface));
+
+  --border-subtle: color-mix(in srgb, var(--color-text) 8%, transparent);
+  --border-default: var(--color-border);
+  --border-strong: color-mix(in srgb, var(--color-text) 22%, transparent);
+  --border-focus: var(--color-focus);
+
+  --text-primary: var(--color-text);
+  --text-secondary: color-mix(in srgb, var(--color-text) 78%, var(--color-muted));
+  --text-muted: var(--color-muted);
+  --text-on-brand: var(--color-brand-ink);
+
+  --status-success: var(--primitive-forest);
+  --status-warning: var(--primitive-umber);
+  --status-danger: var(--primitive-clay);
+  --status-info: var(--primitive-blue-600);
+
+  /* Shadows are for floating layers only. Elevation otherwise comes from border and luminance. */
+  --shadow-float: 0 1px 2px rgb(18 59 50 / 0.06), 0 8px 24px -6px rgb(18 59 50 / 0.14), 0 24px 48px -12px rgb(18 59 50 / 0.12);
+  --inner-glow: inset 0 0 0 1px rgb(255 255 255 / 0);
+  --shadow: var(--shadow-float);
+
+  /* ---------- Tier 3: component ---------- */
+  --button-primary-bg: var(--color-brand);
+  --button-primary-fg: var(--text-on-brand);
+  --button-ghost-hover: var(--bg-hover);
+  --table-row-hover: color-mix(in srgb, var(--color-brand) 4%, transparent);
+  --table-head-bg: color-mix(in srgb, var(--color-text) 3%, var(--color-surface));
+  --kbd-bg: color-mix(in srgb, var(--color-text) 6%, var(--color-surface));
+  --skeleton-base: color-mix(in srgb, var(--color-text) 7%, var(--color-surface));
+  --skeleton-shine: color-mix(in srgb, var(--color-text) 3%, var(--color-surface));
+}
+
+/* Dark mode: step the luminance up for each layer, and give surfaces a 1px inner edge. */
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --color-bg: var(--primitive-night);
+    --color-surface: var(--primitive-night-2);
+    --color-text: var(--primitive-ivory);
+    --color-muted: #a9bbae;
+    --color-brand: var(--primitive-sage);
+    --color-brand-ink: var(--primitive-night);
+    --color-accent: var(--primitive-champagne);
+    --color-accent-decor: var(--primitive-champagne);
+    --color-focus: #a8d0b4;
+    --color-border: #2a3832;
+    --bg-elevated: var(--primitive-night-3);
+    --status-danger: var(--primitive-terracotta);
+    --status-warning: var(--primitive-champagne);
+    --inner-glow: inset 0 0 0 1px rgb(255 255 255 / 0.08);
+    --shadow: 0 0 0 1px rgb(0 0 0 / 0.4), 0 16px 40px -10px rgb(0 0 0 / 0.6);
+  }
+}
+
+:root[data-theme="dark"] {
+  --color-bg: var(--primitive-night);
+  --color-surface: var(--primitive-night-2);
+  --color-text: var(--primitive-ivory);
+  --color-muted: #a9bbae;
+  --color-brand: var(--primitive-sage);
+  --color-brand-ink: var(--primitive-night);
+  --color-accent: var(--primitive-champagne);
+  --color-accent-decor: var(--primitive-champagne);
+  --color-focus: #a8d0b4;
+  --color-border: #2a3832;
+  --bg-elevated: var(--primitive-night-3);
+  --status-danger: var(--primitive-terracotta);
+  --status-warning: var(--primitive-champagne);
+  --inner-glow: inset 0 0 0 1px rgb(255 255 255 / 0.08);
+  --shadow: 0 0 0 1px rgb(0 0 0 / 0.4), 0 16px 40px -10px rgb(0 0 0 / 0.6);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  :root { --dur-micro: 0ms; --dur-overlay: 0ms; --dur: 0ms; }
+}

@@ -1,0 +1,141 @@
+# All work runs inside the deployer image (deploy/Dockerfile), so CI does exactly what a developer runs locally.
+# Push to main: test, then staging, then production (production can require approval in GitHub).
+name: Test and deploy
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+concurrency:
+  group: deploy
+  cancel-in-progress: false
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v6
+      - name: Build deployer image
+        run: docker build -f deploy/Dockerfile -t aas-deployer .
+      - name: Type check, build and test
+        run: docker run --rm aas-deployer test
+
+  deploy-staging:
+    needs: verify
+    runs-on: ubuntu-latest
+    environment: staging
+    env:
+      CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+      CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+      DEPLOY_ENVIRONMENT: staging
+      WORKER_NAME: ${{ vars.WORKER_NAME }}
+      D1_DATABASE_NAME: ${{ vars.D1_DATABASE_NAME }}
+      D1_DATABASE_ID: ${{ secrets.D1_DATABASE_ID }}
+      KV_NAMESPACE_ID: ${{ secrets.KV_NAMESPACE_ID }}
+      MEDIA_BUCKET: ${{ vars.MEDIA_BUCKET }}
+      DOCUMENTS_BUCKET: ${{ vars.DOCUMENTS_BUCKET }}
+      PUBLIC_BASE_URL: ${{ vars.PUBLIC_BASE_URL }}
+      TURNSTILE_SITE_KEY: ${{ vars.TURNSTILE_SITE_KEY }}
+      SCANNER_URL: ${{ vars.SCANNER_URL }}
+      PAYMENT_PROVIDER: ${{ vars.PAYMENT_PROVIDER || 'cashfree' }}
+      RAZORPAY_KEY_ID: ${{ vars.RAZORPAY_KEY_ID }}
+      ORG_NAME: ${{ vars.ORG_NAME }}
+      ORG_REG_NUMBER: ${{ vars.ORG_REG_NUMBER }}
+      MAIL_FROM: ${{ vars.MAIL_FROM }}
+      FIRST_DEPLOY: ${{ vars.FIRST_DEPLOY }}
+    steps:
+      - uses: actions/checkout@v6
+      - name: Build deployer image
+        run: docker build -f deploy/Dockerfile -t aas-deployer .
+      - name: Migrate and deploy
+        run: |
+          docker run --rm \
+            -e CLOUDFLARE_API_TOKEN -e CLOUDFLARE_ACCOUNT_ID -e DEPLOY_ENVIRONMENT -e WORKER_NAME \
+            -e D1_DATABASE_NAME -e D1_DATABASE_ID -e KV_NAMESPACE_ID -e MEDIA_BUCKET -e DOCUMENTS_BUCKET \
+            -e PUBLIC_BASE_URL -e TURNSTILE_SITE_KEY -e SCANNER_URL -e PAYMENT_PROVIDER -e RAZORPAY_KEY_ID -e MAIL_FROM -e ORG_NAME -e ORG_REG_NUMBER -e FIRST_DEPLOY \
+            aas-deployer deploy
+
+  browser-tests-staging:
+    needs: deploy-staging
+    runs-on: ubuntu-latest
+    environment: staging
+    container: mcr.microsoft.com/playwright:v1.49.1-jammy
+    env:
+      BASE_URL: ${{ vars.PUBLIC_BASE_URL }}
+      ADMIN_PATH: /
+      E2E_EDITOR_EMAIL: ${{ secrets.E2E_EDITOR_EMAIL }}
+      E2E_EDITOR_PASSWORD: ${{ secrets.E2E_EDITOR_PASSWORD }}
+      CI: "true"
+    steps:
+      - uses: actions/checkout@v6
+      - name: Browser tests on staging (layout, accessibility, screenshots)
+        working-directory: browser-tests
+        run: |
+          npm install
+          npx playwright test
+      - name: Keep the report when a check fails
+        if: failure()
+        uses: actions/upload-artifact@v6
+        with:
+          name: staging-browser-report
+          path: browser-tests/playwright-report
+          retention-days: 14
+
+  deploy-production:
+    needs: browser-tests-staging
+    runs-on: ubuntu-latest
+    environment: production
+    env:
+      CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+      CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+      DEPLOY_ENVIRONMENT: production
+      WORKER_NAME: ${{ vars.WORKER_NAME }}
+      D1_DATABASE_NAME: ${{ vars.D1_DATABASE_NAME }}
+      D1_DATABASE_ID: ${{ secrets.D1_DATABASE_ID }}
+      KV_NAMESPACE_ID: ${{ secrets.KV_NAMESPACE_ID }}
+      MEDIA_BUCKET: ${{ vars.MEDIA_BUCKET }}
+      DOCUMENTS_BUCKET: ${{ vars.DOCUMENTS_BUCKET }}
+      PUBLIC_BASE_URL: ${{ vars.PUBLIC_BASE_URL }}
+      TURNSTILE_SITE_KEY: ${{ vars.TURNSTILE_SITE_KEY }}
+      SCANNER_URL: ${{ vars.SCANNER_URL }}
+      PAYMENT_PROVIDER: ${{ vars.PAYMENT_PROVIDER || 'cashfree' }}
+      RAZORPAY_KEY_ID: ${{ vars.RAZORPAY_KEY_ID }}
+      ORG_NAME: ${{ vars.ORG_NAME }}
+      ORG_REG_NUMBER: ${{ vars.ORG_REG_NUMBER }}
+      MAIL_FROM: ${{ vars.MAIL_FROM }}
+      FIRST_DEPLOY: ${{ vars.FIRST_DEPLOY }}
+    steps:
+      - uses: actions/checkout@v6
+      - name: Build deployer image
+        run: docker build -f deploy/Dockerfile -t aas-deployer .
+      - name: Migrate and deploy
+        run: |
+          docker run --rm \
+            -e CLOUDFLARE_API_TOKEN -e CLOUDFLARE_ACCOUNT_ID -e DEPLOY_ENVIRONMENT -e WORKER_NAME \
+            -e D1_DATABASE_NAME -e D1_DATABASE_ID -e KV_NAMESPACE_ID -e MEDIA_BUCKET -e DOCUMENTS_BUCKET \
+            -e PUBLIC_BASE_URL -e TURNSTILE_SITE_KEY -e SCANNER_URL -e PAYMENT_PROVIDER -e RAZORPAY_KEY_ID -e MAIL_FROM -e ORG_NAME -e ORG_REG_NUMBER -e FIRST_DEPLOY \
+            aas-deployer deploy
+
+  smoke-production:
+    needs: deploy-production
+    runs-on: ubuntu-latest
+    environment: production
+    container: mcr.microsoft.com/playwright:v1.49.1-jammy
+    env:
+      BASE_URL: ${{ vars.PUBLIC_BASE_URL }}
+      CI: "true"
+    steps:
+      - uses: actions/checkout@v6
+      - name: Public screens on production (read only, no sign-in)
+        working-directory: browser-tests
+        run: |
+          npm install
+          npx playwright test --project=desktop-light --project=phone-390
+      - name: Keep the report when a check fails
+        if: failure()
+        uses: actions/upload-artifact@v6
+        with:
+          name: production-browser-report
+          path: browser-tests/playwright-report
+          retention-days: 14

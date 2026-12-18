@@ -1,0 +1,301 @@
+/* =========================================================
+   AAS component system. Shared by the public site and admin.
+   Built on design-tokens.css. Never hard-code colour here.
+
+   Every interactive component has: default, hover, focus-visible,
+   active, disabled and (where relevant) loading and error states.
+   The .is-hover, .is-active and .is-focus classes mirror the real
+   pseudo-classes so the style guide (design/components.html) can
+   show each state without interaction.
+   ========================================================= */
+
+/* ---------- Buttons ----------
+   .btn is the outline button. Variants and sizes are modifiers.
+   Touch target: 44px minimum on every size. */
+.btn {
+  --btn-h: 44px;
+  display: inline-flex; align-items: center; justify-content: center; gap: var(--space-2);
+  min-height: var(--btn-h); padding: 0 var(--space-4);
+  border: 1px solid var(--color-brand);
+  border-radius: var(--radius-sm);
+  background: transparent; color: var(--color-brand);
+  font-family: var(--font-sans); font-weight: 600; font-size: 0.95rem; line-height: 1.1;
+  text-decoration: none; white-space: nowrap; cursor: pointer;
+  transition: background-color var(--dur-micro) var(--ease), color var(--dur-micro) var(--ease),
+              border-color var(--dur-micro) var(--ease), box-shadow var(--dur-micro) var(--ease),
+              transform var(--dur-micro) var(--ease);
+}
+.btn:hover, .btn.is-hover { background: color-mix(in srgb, var(--color-brand) 9%, transparent); }
+.btn:active, .btn.is-active { transform: translateY(1px); }
+.btn:focus-visible, .btn.is-focus { outline: 3px solid var(--color-focus); outline-offset: 2px; }
+.btn:disabled, .btn[aria-disabled="true"] { opacity: 0.45; cursor: not-allowed; transform: none; }
+.btn[aria-busy="true"] { cursor: progress; }
+
+.btn--primary, .btn-primary {
+  background: var(--color-brand); color: var(--text-on-brand); border-color: var(--color-brand);
+  box-shadow: 0 1px 0 color-mix(in srgb, #000 20%, transparent), 0 6px 18px -8px color-mix(in srgb, var(--color-brand) 80%, transparent);
+}
+.btn--primary:hover, .btn--primary.is-hover, .btn-primary:hover, .btn-primary.is-hover {
+  background: color-mix(in srgb, var(--color-brand) 88%, #000); color: var(--text-on-brand);
+}
+
+.btn--ghost { border-color: transparent; background: transparent; }
+.btn--ghost:hover, .btn--ghost.is-hover { background: color-mix(in srgb, var(--color-brand) 10%, transparent); }
+
+.btn--danger {
+  background: transparent; color: var(--status-danger);
+  border-color: color-mix(in srgb, var(--status-danger) 45%, transparent);
+}
+.btn--danger:hover, .btn--danger.is-hover { background: color-mix(in srgb, var(--status-danger) 8%, transparent); }
+
+.btn--sm { --btn-h: 36px; padding: 0 var(--space-3); font-size: 0.85rem; }
+.btn--lg { --btn-h: 52px; padding: 0 var(--space-5); font-size: 1.05rem; }
+.btn--block { width: 100%; }
+@media (pointer: coarse) { .btn--sm { --btn-h: 44px; } }
+
+/* Spinner inside a loading button. The label stays visible so the action is still clear. */
+.btn[aria-busy="true"] .spinner { width: 1em; height: 1em; border-width: 2px; }
+
+/* ---------- Form fields ----------
+   Pair .field with a label, an optional hint, and an error message.
+   Mark invalid inputs with aria-invalid="true" so the error style follows the state. */
+.field { display: grid; gap: var(--space-1); min-width: 0; }
+.field__label { font-size: var(--text-sm); font-weight: 600; color: var(--color-text); }
+.field__hint { font-size: var(--text-sm); color: var(--text-muted); }
+.field__error { font-size: var(--text-sm); font-weight: 500; color: var(--status-danger); display: flex; gap: var(--space-1); align-items: flex-start; }
+
+.input, .select, .textarea {
+  width: 100%; min-height: 44px; padding: 0.5rem 0.8rem;
+  font: inherit; font-size: 0.95rem; color: var(--color-text);
+  background: var(--color-surface);
+  border: 1px solid var(--color-border); border-radius: var(--radius-sm);
+  transition: border-color var(--dur-micro) var(--ease), box-shadow var(--dur-micro) var(--ease);
+}
+.textarea { min-height: 8rem; resize: vertical; }
+.input::placeholder, .textarea::placeholder { color: color-mix(in srgb, var(--color-text) 45%, transparent); }
+.input:hover, .select:hover, .textarea:hover, .input.is-hover, .select.is-hover, .textarea.is-hover {
+  border-color: color-mix(in srgb, var(--color-text) 35%, var(--color-border));
+}
+.input:focus-visible, .select:focus-visible, .textarea:focus-visible, .input.is-focus, .select.is-focus, .textarea.is-focus {
+  outline: none; border-color: var(--color-focus);
+  box-shadow: 0 0 0 4px color-mix(in srgb, var(--color-focus) 22%, transparent);
+}
+.input[readonly] { background: color-mix(in srgb, var(--color-text) 3%, var(--color-surface)); }
+.input:disabled, .select:disabled, .textarea:disabled {
+  opacity: 0.55; cursor: not-allowed; background: color-mix(in srgb, var(--color-text) 4%, var(--color-surface));
+}
+.input[aria-invalid="true"], .select[aria-invalid="true"], .textarea[aria-invalid="true"] {
+  border-color: var(--status-danger);
+  box-shadow: 0 0 0 1px var(--status-danger) inset;
+}
+.input[aria-invalid="true"]:focus-visible, .select[aria-invalid="true"]:focus-visible, .textarea[aria-invalid="true"]:focus-visible {
+  box-shadow: 0 0 0 4px color-mix(in srgb, var(--status-danger) 22%, transparent);
+}
+
+/* ---------- Checkbox and radio ----------
+   Native controls, sized and coloured by tokens. Keeps the browser's keyboard and screen-reader behaviour. */
+.check {
+  display: inline-flex; align-items: flex-start; gap: var(--space-2);
+  font-size: var(--text-sm); font-weight: 500; color: var(--color-text); cursor: pointer;
+}
+.check input[type="checkbox"], .check input[type="radio"] { width: 44px; height: 44px; min-height: 44px; 
+  flex: none; width: 44px; height: 44px; min-height: 44px; margin: 0;
+  accent-color: var(--color-brand); cursor: pointer;
+}
+.check:has(input:disabled) { opacity: 0.55; cursor: not-allowed; }
+.check input:focus-visible { outline: 3px solid var(--color-focus); outline-offset: 2px; }
+
+/* ---------- Badges ---------- */
+.badge {
+  --badge-tone: var(--color-brand);
+  display: inline-flex; align-items: center; gap: 0.35rem;
+  min-height: 24px; padding: 0 0.6rem;
+  font-size: 0.78rem; font-weight: 600; line-height: 1; letter-spacing: 0.01em;
+  color: var(--badge-tone);
+  background: color-mix(in srgb, var(--badge-tone) 12%, var(--color-surface));
+  border: 1px solid color-mix(in srgb, var(--badge-tone) 28%, transparent);
+  border-radius: 999px; white-space: nowrap;
+}
+.badge::before { content: ""; width: 6px; height: 6px; border-radius: 50%; background: currentColor; }
+.badge--neutral { --badge-tone: var(--color-muted); }
+.badge--brand   { --badge-tone: var(--color-brand); }
+.badge--success { --badge-tone: var(--status-success); }
+.badge--warning { --badge-tone: var(--status-warning); }
+.badge--danger  { --badge-tone: var(--status-danger); }
+.badge--info    { --badge-tone: var(--status-info); }
+
+/* ---------- Cards ---------- */
+.card--interactive { transition: transform var(--dur-overlay) var(--ease), box-shadow var(--dur-overlay) var(--ease), border-color var(--dur-overlay) var(--ease); }
+.card--interactive:hover, .card--interactive.is-hover { transform: translateY(-2px); border-color: color-mix(in srgb, var(--color-brand) 35%, var(--color-border)); box-shadow: var(--shadow); }
+.card--interactive:focus-within { outline: 3px solid var(--color-focus); outline-offset: 2px; }
+.card__media { overflow: hidden; border-radius: var(--radius-sm); }
+.card__media img { display: block; width: 100%; height: auto; transition: transform 600ms var(--ease); }
+.card--interactive:hover .card__media img { transform: scale(1.03); }
+
+/* ---------- Loaders ---------- */
+.spinner {
+  display: inline-block; width: 1.5rem; height: 1.5rem; flex: none;
+  border: 2px solid color-mix(in srgb, currentColor 22%, transparent);
+  border-top-color: currentColor; border-radius: 50%;
+  animation: aas-spin 0.9s linear infinite;
+}
+.progress { height: 6px; width: 100%; overflow: hidden; border-radius: 999px; background: color-mix(in srgb, var(--color-text) 8%, transparent); }
+.progress > span { display: block; height: 100%; width: var(--progress, 0%); background: var(--color-brand); border-radius: inherit; transition: width var(--dur-overlay) var(--ease); }
+@keyframes aas-spin { to { transform: rotate(360deg); } }
+
+/* ---------- Dividers ---------- */
+.divider { border: 0; border-top: 1px solid var(--border-subtle); margin: var(--space-4) 0; width: 100%; }
+
+/* ---------- Tooltips ----------
+   Shown on hover and on keyboard focus. Put the tip text in data-tooltip.
+   For anything essential, also keep the text visible or in an aria-label. */
+[data-tooltip] { position: relative; }
+[data-tooltip]::after {
+  content: attr(data-tooltip);
+  position: absolute; bottom: calc(100% + 8px); left: 50%; transform: translate(-50%, 4px);
+  z-index: var(--z-tooltip); max-width: 16rem; padding: 0.4rem 0.6rem;
+  font-size: 0.78rem; font-weight: 500; line-height: 1.35; white-space: normal; text-align: center;
+  color: var(--primitive-ivory); background: var(--primitive-charcoal); border-radius: var(--radius-sm);
+  box-shadow: var(--shadow); pointer-events: none; opacity: 0; visibility: hidden;
+  transition: opacity var(--dur-micro) var(--ease), transform var(--dur-micro) var(--ease), visibility var(--dur-micro);
+}
+[data-tooltip]:hover::after, [data-tooltip]:focus-visible::after {
+  opacity: 1; visibility: visible; transform: translate(-50%, 0);
+}
+
+/* ---------- Alerts and toasts ----------
+   .alert stays in the page until resolved. .toast is transient and sits in a fixed region.
+   Use role="status" for polite messages and role="alert" only for errors that need immediate attention. */
+.alert {
+  --tone: var(--status-info);
+  display: grid; grid-template-columns: auto 1fr; gap: var(--space-2) var(--space-3); align-items: start;
+  padding: var(--space-3) var(--space-4);
+  border: 1px solid color-mix(in srgb, var(--tone) 35%, var(--color-border));
+  border-left: 4px solid var(--tone);
+  border-radius: var(--radius-sm);
+  background: color-mix(in srgb, var(--tone) 7%, var(--color-surface));
+  color: var(--color-text); font-size: var(--text-sm);
+}
+.alert > strong { font-weight: 600; }
+.alert--success { --tone: var(--status-success); }
+.alert--warning { --tone: var(--status-warning); }
+.alert--danger  { --tone: var(--status-danger); }
+.alert--info    { --tone: var(--status-info); }
+
+.toast-region { position: fixed; inset: auto max(var(--space-3), env(safe-area-inset-right)) max(var(--space-3), env(safe-area-inset-bottom)) max(var(--space-3), env(safe-area-inset-left)); z-index: var(--z-toast); display: grid; gap: var(--space-2); justify-items: end; pointer-events: none; }
+.toast {
+  --tone: var(--status-info);
+  pointer-events: auto; width: min(26rem, 100%);
+  padding: var(--space-3) var(--space-4); border-radius: var(--radius);
+  background: var(--bg-elevated); color: var(--color-text);
+  border: 1px solid var(--border-default); border-left: 4px solid var(--tone);
+  box-shadow: var(--shadow); font-size: var(--text-sm);
+  animation: aas-toast-in var(--dur-overlay) var(--ease) both;
+}
+.toast--success { --tone: var(--status-success); }
+.toast--danger  { --tone: var(--status-danger); }
+.toast--warning { --tone: var(--status-warning); }
+@keyframes aas-toast-in { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: none; } }
+
+/* ---------- Skeletons ---------- */
+.skeleton-block {
+  border-radius: var(--radius-sm);
+  background: linear-gradient(90deg, var(--skeleton-base) 0%, var(--skeleton-shine) 50%, var(--skeleton-base) 100%);
+  background-size: 200% 100%;
+  animation: aas-shimmer 1.4s var(--ease) infinite;
+}
+@keyframes aas-shimmer { from { background-position: 100% 0; } to { background-position: -100% 0; } }
+
+/* ---------- Reduced motion ----------
+   Keep state changes visible without movement or looping. */
+@media (prefers-reduced-motion: reduce) {
+  .spinner, .skeleton-block, .toast { animation-duration: 0.01ms; animation-iteration-count: 1; }
+  .btn, .card--interactive, .card__media img, .progress > span, [data-tooltip]::after { transition-duration: 0.01ms; }
+  .btn:active, .btn.is-active, .card--interactive:hover, .card--interactive.is-hover { transform: none; }
+}
+
+/* ---------- Navigation: breadcrumbs and pagination ---------- */
+.breadcrumbs { display: flex; flex-wrap: wrap; align-items: center; gap: 0.4rem; list-style: none; margin: 0; padding: 0; font-size: var(--text-sm); color: var(--text-muted); }
+.breadcrumbs li + li::before { content: "/"; margin-inline-end: 0.4rem; opacity: 0.5; }
+.breadcrumbs a { color: inherit; text-decoration: underline; text-underline-offset: 3px; border-radius: 4px; }
+.breadcrumbs a:hover { color: var(--color-text); }
+.breadcrumbs a:focus-visible { outline: 3px solid var(--color-focus); outline-offset: 2px; }
+.breadcrumbs [aria-current="page"] { color: var(--color-text); font-weight: 600; }
+
+.pagination { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: var(--space-2); list-style: none; margin: 0; padding: 0; }
+.pagination a, .pagination span {
+  min-width: 44px; min-height: 44px; display: inline-flex; align-items: center; justify-content: center;
+  padding: 0 0.8rem; border: 1px solid var(--border-default); border-radius: var(--radius-sm);
+  color: var(--color-text); text-decoration: none; font-weight: 600; font-variant-numeric: tabular-nums;
+  transition: border-color var(--dur-micro) var(--ease), background-color var(--dur-micro) var(--ease);
+}
+.pagination a:hover, .pagination a.is-hover { border-color: var(--color-brand); }
+.pagination a:focus-visible { outline: 3px solid var(--color-focus); outline-offset: 2px; }
+.pagination [aria-current="page"] { background: var(--color-brand); color: var(--text-on-brand); border-color: var(--color-brand); }
+.pagination [aria-disabled="true"] { opacity: 0.45; pointer-events: none; }
+
+/* ---------- Utilities used by components ---------- */
+.sr-only { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0; }
+
+/* ---------- Public tabs ---------- */
+.tablist { display: flex; gap: var(--space-1); border-bottom: 1px solid var(--border-default); overflow-x: auto; scrollbar-width: none; }
+.tablist::-webkit-scrollbar { display: none; }
+.tablist [role="tab"] {
+  min-height: 44px; padding: 0 var(--space-3); margin-bottom: -1px;
+  background: none; border: 0; border-bottom: 2px solid transparent;
+  color: var(--text-muted); font: inherit; font-weight: 600; white-space: nowrap; cursor: pointer;
+  transition: color var(--dur-micro) var(--ease), border-color var(--dur-micro) var(--ease);
+}
+.tablist [role="tab"]:hover { color: var(--color-text); }
+.tablist [role="tab"][aria-selected="true"] { color: var(--color-brand); border-bottom-color: var(--color-brand); }
+.tablist [role="tab"]:focus-visible { outline: 3px solid var(--color-focus); outline-offset: -3px; border-radius: 4px; }
+.tabpanel[hidden] { display: none; }
+
+/* ---------- Dialogs, search and lightbox ---------- */
+.search-dialog, .lightbox {
+  border: 0; padding: 0; border-radius: var(--radius);
+  background: var(--bg-elevated); color: var(--color-text); box-shadow: var(--shadow);
+  width: min(36rem, calc(100vw - 2rem - env(safe-area-inset-left) - env(safe-area-inset-right))); max-height: calc(100vh - 2rem); max-height: calc(100dvh - 2rem);
+}
+dialog::backdrop { background: color-mix(in srgb, var(--primitive-night) 55%, transparent); }
+dialog[open] { animation: aas-dialog-in var(--dur-overlay) var(--ease) both; }
+@keyframes aas-dialog-in { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: none; } }
+
+.search-dialog__body { padding: var(--space-4); display: grid; gap: var(--space-3); }
+.search-dialog__head { display: flex; align-items: center; justify-content: space-between; gap: var(--space-2); }
+.search-dialog__head h2 { font-family: var(--font-display); font-size: 1.25rem; margin: 0; }
+.search-results {
+  list-style: none; margin: 0; padding: var(--space-1);
+  display: grid; gap: 2px; max-height: min(50vh, 22rem); overflow-y: auto;
+  border: 1px solid var(--border-default); border-radius: var(--radius-sm);
+}
+.search-results:empty { display: none; }
+.search-result { display: grid; gap: 2px; padding: 0.6rem 0.75rem; min-height: 44px; border-radius: var(--radius-sm); cursor: pointer; }
+.search-result small { color: var(--text-muted); }
+.search-result[aria-selected="true"] { background: var(--bg-selected); box-shadow: inset 3px 0 0 var(--color-brand); }
+
+.lightbox { background: transparent; color: var(--primitive-ivory); box-shadow: none; width: min(100vw - 1.5rem, 1100px); max-height: none; }
+.lightbox::backdrop { background: rgb(10 14 12 / 0.92); }
+.lightbox__bar { display: flex; justify-content: space-between; align-items: center; min-height: 44px; padding: var(--space-2) 0; }
+.lightbox__count { font-variant-numeric: tabular-nums; font-weight: 600; font-size: var(--text-sm); }
+.lightbox__stage { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; gap: var(--space-2); align-items: center; }
+.lightbox__figure { margin: 0; min-width: 0; text-align: center; }
+.lightbox img {
+  display: inline-block; max-width: 100%; max-height: 78vh; height: auto; object-fit: contain;
+  border-radius: var(--radius-sm); cursor: zoom-in;
+  transition: transform var(--dur-overlay) var(--ease);
+}
+.lightbox img.is-zoomed { transform: scale(1.8); cursor: zoom-out; }
+.lightbox figcaption { margin-top: var(--space-2); font-size: var(--text-sm); color: color-mix(in srgb, var(--primitive-ivory) 80%, transparent); }
+.lightbox__btn {
+  min-width: 44px; min-height: 44px; border-radius: 50%;
+  display: inline-flex; align-items: center; justify-content: center;
+  border: 1px solid color-mix(in srgb, var(--primitive-ivory) 40%, transparent);
+  background: transparent; color: var(--primitive-ivory); font-size: 1.4rem; line-height: 1; cursor: pointer;
+}
+.lightbox__btn:hover { background: color-mix(in srgb, var(--primitive-ivory) 12%, transparent); }
+.lightbox__btn:focus-visible { outline: 3px solid var(--primitive-champagne); outline-offset: 2px; }
+
+@media (prefers-reduced-motion: reduce) {
+  dialog[open], .lightbox img { animation: none; transition-duration: 0.01ms; }
+}

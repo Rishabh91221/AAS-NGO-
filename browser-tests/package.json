@@ -1,0 +1,15 @@
+{
+  "name": "aas-browser-tests",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Browser tests for the AAS platform: visual, accessibility, layout and keyboard checks on every screen. Kept separate from the Worker so the deployer image is unchanged.",
+  "scripts": {
+    "test": "playwright test",
+    "test:update": "playwright test --update-snapshots"
+  },
+  "devDependencies": {
+    "@axe-core/playwright": "4.10.1",
+    "@playwright/test": "^1.55.1"
+  }
+}

@@ -1,0 +1,10 @@
+node_modules/
+playwright-report/
+test-results/
+# Screenshot baselines are generated on the machine that runs the checks, not shipped in the source.
+*-snapshots/
+test-results/
+playwright-report/
+
+# Saved browser-test session (contains a login cookie)
+.auth/
