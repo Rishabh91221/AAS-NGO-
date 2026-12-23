@@ -17,7 +17,7 @@
     "@tanstack/react-table": "^8.21.2",
     "@tiptap/pm": "^3.35.2",
     "@tiptap/react": "^3.35.2",
-    "@tiptap/starter-kit": "^3.35.2",
+    "@tiptap/starter-kit": "^3.35.3",
     "lucide-react": "^0.474.0",
     "motion": "^12.4.2",
     "qrcode": "^1.5.4",
